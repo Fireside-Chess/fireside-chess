@@ -14,7 +14,7 @@ The idea is a cozy, old-money study: a 3D walnut and brass board, smooth realist
 
 ## Status
 
-Planning and design are done, and the build hasn't started yet.
+Planning and design are done, and the build hasn't started yet. See [docs/STATUS.md](docs/STATUS.md) for decisions and next steps, and `docs/` for the full specs.
 
 ## License
 

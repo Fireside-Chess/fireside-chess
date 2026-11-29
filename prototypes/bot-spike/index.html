@@ -1,0 +1,71 @@
+<title>Bot Speed Test</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f4efe6; --card:#fffaf2; --ink:#2a1f17; --muted:#6f5f50; --line:#e2d6c4;
+  --brass:#a8834a; --brass-ink:#fff8ec; --good:#3d6b45; --warn:#9a6a1c; --bad:#9b3a2e;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#1b1410; --card:#251c16; --ink:#efe4d4; --muted:#b19f8a; --line:#3a2d23;
+    --brass:#c9a46a; --brass-ink:#1b1410; --good:#8cc497; --warn:#e0b25e; --bad:#e58a7c; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#1b1410; --card:#251c16; --ink:#efe4d4; --muted:#b19f8a; --line:#3a2d23;
+  --brass:#c9a46a; --brass-ink:#1b1410; --good:#8cc497; --warn:#e0b25e; --bad:#e58a7c; color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif}
+main{max-width:560px;margin:0 auto;padding-block:28px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1{font:600 34px/1.1 "Cormorant Garamond",Georgia,serif;margin:0 0 6px;letter-spacing:.2px}
+p.lede{color:var(--muted);margin:0 0 22px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+label{font-size:12px;color:var(--muted);display:block;margin-bottom:4px;text-transform:uppercase;letter-spacing:.08em}
+select{width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit}
+button:focus-visible,select:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+button{font:600 15px Inter,sans-serif;border:0;border-radius:12px;padding:14px 16px;cursor:pointer}
+#go{width:100%;background:var(--brass);color:var(--brass-ink)}
+#go:disabled{opacity:.55;cursor:progress}
+#copy{margin-top:10px;width:100%;background:transparent;color:var(--ink);border:1px solid var(--line)}
+table{width:100%;border-collapse:collapse;margin-top:18px}
+td{padding:10px 0;border-top:1px solid var(--line);vertical-align:top}
+td.k{color:var(--muted);width:42%;padding-right:12px}
+.v{font-weight:600;font-variant-numeric:tabular-nums}
+.n{color:var(--muted);font-size:12.5px;overflow-wrap:anywhere}
+tr[data-k="verdict"] .v{color:var(--brass)}
+pre#log{white-space:pre-wrap;font-size:11.5px;color:var(--muted);margin:16px 0 0;overflow-wrap:anywhere}
+footer{margin-top:20px;font-size:12.5px;color:var(--muted)}
+</style>
+<main>
+  <h1>Bot speed test</h1>
+  <p class="lede">Runs the Maia3 bot model and the Stockfish checker on this phone, the same way the app will. Keep the screen on. It takes about half a minute.</p>
+  <div class="card">
+    <div class="controls">
+      <div><label for="variant">Model file</label>
+        <select id="variant"><option value="int8" selected>Small (7.8 MB)</option><option value="fp16">Medium (12.2 MB)</option></select></div>
+      <div><label for="provider">Runs on</label>
+        <select id="provider"><option value="wasm" selected>Processor</option></select></div>
+    </div>
+    <button id="go">Start test</button>
+    <button id="copy" hidden>Copy results</button>
+    <table>
+      <tr data-k="device"><td class="k">This phone</td><td><div class="v">–</div><div class="n"></div></td></tr>
+      <tr data-k="download"><td class="k">Model download</td><td><div class="v">–</div><div class="n"></div></td></tr>
+      <tr data-k="init"><td class="k">Bot start-up</td><td><div class="v">–</div><div class="n"></div></td></tr>
+      <tr data-k="first"><td class="k">First move</td><td><div class="v">–</div><div class="n"></div></td></tr>
+      <tr data-k="move"><td class="k">Maia3 per move</td><td><div class="v">–</div><div class="n"></div></td></tr>
+      <tr data-k="sfinit"><td class="k">Stockfish start-up</td><td><div class="v">–</div><div class="n"></div></td></tr>
+      <tr data-k="sf200"><td class="k">Stockfish 0.2 s check</td><td><div class="v">–</div><div class="n"></div></td></tr>
+      <tr data-k="sfd10"><td class="k">Stockfish depth 10</td><td><div class="v">–</div><div class="n"></div></td></tr>
+      <tr data-k="verdict"><td class="k">Verdict</td><td><div class="v">–</div><div class="n"></div></td></tr>
+      <tr data-k="webgpu" hidden><td class="k">WebGPU</td><td><div class="v">–</div><div class="n"></div></td></tr>
+    </table>
+    <pre id="log"></pre>
+  </div>
+  <footer>When it finishes, tap Copy results and paste them in the chat, or send a screenshot.</footer>
+</main>
+<script type="module" src="app.js"></script>

@@ -1,0 +1,48 @@
+[
+ {
+  "elo": "uniform random",
+  "blunderPerMove": 0.232
+ },
+ {
+  "elo": 400,
+  "sampledT1": 0.123,
+  "sampledT05": 0.069,
+  "topMoveOnly": 0.02,
+  "blundersThatAreCaptureOrCheck": 0.27
+ },
+ {
+  "elo": 600,
+  "sampledT1": 0.076,
+  "sampledT05": 0.041,
+  "topMoveOnly": 0.027,
+  "blundersThatAreCaptureOrCheck": 0.19
+ },
+ {
+  "elo": 800,
+  "sampledT1": 0.054,
+  "sampledT05": 0.029,
+  "topMoveOnly": 0.02,
+  "blundersThatAreCaptureOrCheck": 0.17
+ },
+ {
+  "elo": 1100,
+  "sampledT1": 0.038,
+  "sampledT05": 0.021,
+  "topMoveOnly": 0.02,
+  "blundersThatAreCaptureOrCheck": 0.2
+ },
+ {
+  "elo": 1500,
+  "sampledT1": 0.027,
+  "sampledT05": 0.016,
+  "topMoveOnly": 0.007,
+  "blundersThatAreCaptureOrCheck": 0.19
+ },
+ {
+  "elo": 1900,
+  "sampledT1": 0.02,
+  "sampledT05": 0.013,
+  "topMoveOnly": 0.007,
+  "blundersThatAreCaptureOrCheck": 0.18
+ }
+]

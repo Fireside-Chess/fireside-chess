@@ -1,0 +1,164 @@
+[
+ {
+  "elo": 0,
+  "expWinPctLossPerMove": 15.31,
+  "pBlunderPerMove": 0.251,
+  "pMistakePerMove": 0.3672,
+  "entropyBits": 4.25,
+  "top1IsBest": 0.263,
+  "top1SameAs1100": 0.343
+ },
+ {
+  "elo": 200,
+  "expWinPctLossPerMove": 13.56,
+  "pBlunderPerMove": 0.2211,
+  "pMistakePerMove": 0.3284,
+  "entropyBits": 4,
+  "top1IsBest": 0.307,
+  "top1SameAs1100": 0.42
+ },
+ {
+  "elo": 400,
+  "expWinPctLossPerMove": 10.21,
+  "pBlunderPerMove": 0.1585,
+  "pMistakePerMove": 0.2498,
+  "entropyBits": 3.53,
+  "top1IsBest": 0.4,
+  "top1SameAs1100": 0.587
+ },
+ {
+  "elo": 500,
+  "expWinPctLossPerMove": 8.51,
+  "pBlunderPerMove": 0.1268,
+  "pMistakePerMove": 0.2083,
+  "entropyBits": 3.21,
+  "top1IsBest": 0.447,
+  "top1SameAs1100": 0.683
+ },
+ {
+  "elo": 600,
+  "expWinPctLossPerMove": 7.3,
+  "pBlunderPerMove": 0.1044,
+  "pMistakePerMove": 0.1774,
+  "entropyBits": 2.95,
+  "top1IsBest": 0.457,
+  "top1SameAs1100": 0.753
+ },
+ {
+  "elo": 700,
+  "expWinPctLossPerMove": 6.31,
+  "pBlunderPerMove": 0.0867,
+  "pMistakePerMove": 0.1529,
+  "entropyBits": 2.74,
+  "top1IsBest": 0.477,
+  "top1SameAs1100": 0.82
+ },
+ {
+  "elo": 800,
+  "expWinPctLossPerMove": 5.52,
+  "pBlunderPerMove": 0.0729,
+  "pMistakePerMove": 0.1337,
+  "entropyBits": 2.58,
+  "top1IsBest": 0.483,
+  "top1SameAs1100": 0.867
+ },
+ {
+  "elo": 900,
+  "expWinPctLossPerMove": 4.92,
+  "pBlunderPerMove": 0.0624,
+  "pMistakePerMove": 0.1187,
+  "entropyBits": 2.46,
+  "top1IsBest": 0.49,
+  "top1SameAs1100": 0.893
+ },
+ {
+  "elo": 1000,
+  "expWinPctLossPerMove": 4.45,
+  "pBlunderPerMove": 0.0541,
+  "pMistakePerMove": 0.1066,
+  "entropyBits": 2.37,
+  "top1IsBest": 0.49,
+  "top1SameAs1100": 0.937
+ },
+ {
+  "elo": 1100,
+  "expWinPctLossPerMove": 4.11,
+  "pBlunderPerMove": 0.0482,
+  "pMistakePerMove": 0.0976,
+  "entropyBits": 2.3,
+  "top1IsBest": 0.513,
+  "top1SameAs1100": 1
+ },
+ {
+  "elo": 1200,
+  "expWinPctLossPerMove": 3.75,
+  "pBlunderPerMove": 0.0424,
+  "pMistakePerMove": 0.0881,
+  "entropyBits": 2.23,
+  "top1IsBest": 0.537,
+  "top1SameAs1100": 0.943
+ },
+ {
+  "elo": 1400,
+  "expWinPctLossPerMove": 3.34,
+  "pBlunderPerMove": 0.036,
+  "pMistakePerMove": 0.0766,
+  "entropyBits": 2.15,
+  "top1IsBest": 0.533,
+  "top1SameAs1100": 0.857
+ },
+ {
+  "elo": 1600,
+  "expWinPctLossPerMove": 2.99,
+  "pBlunderPerMove": 0.0306,
+  "pMistakePerMove": 0.0669,
+  "entropyBits": 2.06,
+  "top1IsBest": 0.537,
+  "top1SameAs1100": 0.803
+ },
+ {
+  "elo": 1800,
+  "expWinPctLossPerMove": 2.69,
+  "pBlunderPerMove": 0.0264,
+  "pMistakePerMove": 0.0582,
+  "entropyBits": 1.98,
+  "top1IsBest": 0.553,
+  "top1SameAs1100": 0.773
+ },
+ {
+  "elo": 2000,
+  "expWinPctLossPerMove": 2.44,
+  "pBlunderPerMove": 0.023,
+  "pMistakePerMove": 0.0504,
+  "entropyBits": 1.91,
+  "top1IsBest": 0.547,
+  "top1SameAs1100": 0.73
+ },
+ {
+  "elo": 2200,
+  "expWinPctLossPerMove": 2.25,
+  "pBlunderPerMove": 0.0209,
+  "pMistakePerMove": 0.045,
+  "entropyBits": 1.84,
+  "top1IsBest": 0.537,
+  "top1SameAs1100": 0.697
+ },
+ {
+  "elo": 2500,
+  "expWinPctLossPerMove": 2.08,
+  "pBlunderPerMove": 0.0188,
+  "pMistakePerMove": 0.0413,
+  "entropyBits": 1.77,
+  "top1IsBest": 0.537,
+  "top1SameAs1100": 0.683
+ },
+ {
+  "elo": 3000,
+  "expWinPctLossPerMove": 2.44,
+  "pBlunderPerMove": 0.0244,
+  "pMistakePerMove": 0.0527,
+  "entropyBits": 1.95,
+  "top1IsBest": 0.563,
+  "top1SameAs1100": 0.653
+ }
+]
