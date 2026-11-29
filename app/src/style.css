@@ -1,6 +1,7 @@
-/* Plain controls for the prototype; the Study Desk UI kit comes in the full build. */
+/* Plain controls for now; the Study Desk UI kit comes in a later step. */
 :root { --ink: #f1e4cc; --muted: #b9a585; --brass: #d6ab5c; --oxblood: #4a1612; --panel: #1d120c; color-scheme: dark; }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html, body { margin: 0; height: 100%; background: #120a06; color: var(--ink); font: 15px/1.4 Georgia, 'Times New Roman', serif; overflow: hidden; }
 #stage { position: fixed; inset: 0; }
 #stage canvas { display: block; }
@@ -16,6 +17,8 @@ button:focus-visible, select:focus-visible, textarea:focus-visible, input:focus-
 
 .clock { margin: 8px 12px 0;  padding: 4px 12px; border-radius: 6px; background: #f4ead6; color: #2a1408; font: 600 22px/1.2 Georgia, serif;
   font-variant-numeric: tabular-nums; box-shadow: 0 2px 8px #0008; z-index: 1; }
+.clock { transition: opacity .3s; }
+.clock.fade { opacity: 0; }
 .clock.active { outline: 2px solid var(--brass); }
 .clock.low { color: #9b2a1e; }
 #clockBottom { position: fixed; right: 0; bottom: max(14px, env(safe-area-inset-bottom)); }
@@ -26,6 +29,12 @@ button:focus-visible, select:focus-visible, textarea:focus-visible, input:focus-
 #tune label { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; font-size: 13px; color: var(--muted); margin: 8px 0; }
 #tune label input[type=range] { grid-column: 1 / -1; width: 100%; accent-color: var(--brass); }
 #tune label.check { display: flex; }
+#tune label.file { display: inline-flex; margin: 0; color: #2a1408; font-size: 15px; }
+#tune .hint { color: var(--muted); }
+.file { position: relative; overflow: hidden; display: inline-flex; align-items: center; padding: 6px 9px; min-height: 36px; border-radius: 6px; cursor: pointer;
+  background: linear-gradient(#e0bb6e, #a9803c); color: #2a1408; border: 1px solid #6e5226; font-weight: 600; }
+.file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.file:focus-within { outline: 2px solid var(--brass); outline-offset: 2px; }
 .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
 
 dialog { background: #f4ead6; color: #2a1408; border: 1px solid #8a6a35; border-radius: 10px; max-width: min(420px, calc(100vw - 24px)); }

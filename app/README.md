@@ -1,6 +1,6 @@
-# Fireside Chess: feel prototype
+# Fireside Chess
 
-One playable board for tuning motion, sound and the bot levels with friends (Plan 1 in [../docs/PLANS.md](../docs/PLANS.md)).
+The app: play the bot or pass and play, with undo and hints in untimed games, premoves in timed bot games, and every game saved on the device. It started as the feel prototype (Plan 1) and gained core play in step 1 (Plan 5, [../docs/PLANS.md](../docs/PLANS.md)).
 
 ## Run it
 
@@ -13,7 +13,7 @@ npm run dev        # serves on this Mac and on your Wi-Fi
 **On your phone:** join the same Wi-Fi network as the Mac and open the `Network:` address that `npm run dev` prints (for example `http://192.168.1.20:5173`). Sound starts after your first tap.
 
 ```sh
-npm test           # motion planner checks
+npm test           # motion planner and game record checks
 npm run build      # type-check and build into dist/ (about 34 MB: bot 26 MB, board and pieces 5 MB)
 ```
 
@@ -49,21 +49,19 @@ To check shapes before packing, render close-ups with `Blender -b assets-src/stu
 | `scripts/blender_room.py` | Bakes the lamp, window, fire and HDRI light onto the desk and leather, with the board's and books' shadows |
 | `src/sound.ts` | The v0.1 sounds from `../sounds/mp3`, timed to the moment a piece touches the board |
 | `src/bot.ts`, `src/maia.worker.ts` | The 8 levels: Maia3 for levels 1–6 (always sampled), a Stockfish mistake check at levels 4–6, Stockfish for levels 7–8 |
-| `src/main.ts` | Game flow, clock, promotion picker, end card and "felt human" rating, Tune drawer |
+| `src/main.ts` | Game flow for bot and pass and play, clock, undo, hints, premoves, resume, end card and "felt human" rating, Tune drawer, export and import |
+| `src/record.ts` | The saved game record, PGN with clock times, undo depth, game result |
+| `src/store.ts` | Saved games in IndexedDB |
 
 ## Collecting feedback
 
-After each game, the end card asks how human the bot felt (1–5) and for a note. Answers stay on the phone. **Copy all results** copies every game (PGN, level, rating, note, current motion values) to paste back into the chat.
+After each game, the end card asks how human the bot felt (1–5) and for a note. Answers are saved with the game on the phone. **Copy all results** copies every saved game (PGN, level, rating, note, current motion values) to paste back into the chat. **Export games** in the Tune drawer downloads the same games as a backup file, and **Import** reads one back.
 
-## Not in the prototype yet
+## Not built yet
 
-These wait for the full build, following the PRD phases:
-
-- Pass-and-play camera turn
-- Saved games, review, insights and Practice
+- Review, insights and Practice
 - The Study Desk UI kit
 - PWA and offline use
 - Fire and rain ambience
 - Calm motion
-- Premoves
 

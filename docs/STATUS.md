@@ -37,7 +37,8 @@ Planning and design are done. The feel prototype is built in [`../app/`](../app/
 1. **Feel prototype: built.** Play it on phones over Wi-Fi (see [`../app/README.md`](../app/README.md)), tune the motion in the Tune drawer, and have friends rate each bot level. Approved plans are in [PLANS.md](PLANS.md).
 2. **Blender set: built** and in the prototype. The board and pieces are modelled in Blender with scanned CC0 veneers; the knight is approved, reflections use a CC0 HDRI, and the desk's light is baked. Open items are listed under Plan 3 in [PLANS.md](PLANS.md).
 3. Phone checks still open: an iPhone run of the board phone test and the bot speed test.
-4. Then the full build, following the PRD phases.
+4. **Step 1, core play: built** (Plan 5 in [PLANS.md](PLANS.md)): pass and play with the turning camera, undo and hints in untimed games, premoves, and games saved on the device with resume and file backup.
+5. Next: review, then insights and Practice, then the Study Desk UI kit, then phone polish.
 
 ## Other files in this repo
 

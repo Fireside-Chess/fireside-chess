@@ -6,7 +6,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { sample, sq as sqVec, type Plan, type Seg, type Vec } from './motion.ts';
+import { sample, orbitAt, sq as sqVec, type Plan, type Seg, type Vec } from './motion.ts';
 import { tokens as TK } from './tokens.ts';
 
 type Color = 'w' | 'b';
@@ -18,6 +18,7 @@ export type SceneOpts = {
   onMove: (from: string, to: string, how: { drag?: { x: number; y: number; z: number }; fromY?: number }) => void;
   onPickup: () => void;
   onReturn: (from: string, drag: { x: number; y: number; z: number }) => void;
+  onTapOff: () => void; // a tap that misses the board
 };
 
 const BOARD_Y = 0.04;        // top of the squares
@@ -36,6 +37,7 @@ export function createScene(host: HTMLElement, opts: SceneOpts) {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFShadowMap; // soft by default since r180
   host.appendChild(renderer.domElement);
+  const el = renderer.domElement;
   const scene = new T.Scene();
   scene.background = new T.Color('#120a06');
   const aniso = renderer.capabilities.getMaxAnisotropy();
@@ -208,8 +210,11 @@ export function createScene(host: HTMLElement, opts: SceneOpts) {
     return p;
   }
   const captured = { w: { p: 0, o: 0 }, b: { p: 0, o: 0 } };
+  // Every played move, so Undo can put its pieces back.
+  type Done = { from: string; to: string; color: Color; mover: Piece; victim?: Piece; victimSq: string; rook?: Piece; rookFrom: string; rookTo: string; promo?: Piece; slot?: Vec; pawnSlot?: Vec };
+  const hist: Done[] = [];
   function reset(fen = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR') {
-    all.forEach((p) => scene.remove(p.holder)); all.clear(); pieces.clear(); plays.length = 0;
+    all.forEach((p) => scene.remove(p.holder)); all.clear(); pieces.clear(); plays.length = 0; hist.length = 0; setGhost(null); hideHint();
     captured.w = { p: 0, o: 0 }; captured.b = { p: 0, o: 0 };
     fen.split(' ')[0].split('/').forEach((row, r) => {
       let f = 0;
@@ -241,17 +246,43 @@ export function createScene(host: HTMLElement, opts: SceneOpts) {
       let promo: Piece | undefined;
       if (m.promotion) { promo = spawn(m.promotion, m.color, m.to); promo.holder.visible = false; }
       else { pieces.set(m.to, mover); mover.sq = m.to; }
-      let rook: Piece | undefined;
+      let rook: Piece | undefined, rf = '', rt = '';
       if (m.flags.includes('k') || m.flags.includes('q')) {
-        const r = m.color === 'w' ? '1' : '8', [rf, rt] = m.flags.includes('k') ? ['h' + r, 'f' + r] : ['a' + r, 'd' + r];
+        const r = m.color === 'w' ? '1' : '8'; [rf, rt] = m.flags.includes('k') ? ['h' + r, 'f' + r] : ['a' + r, 'd' + r];
         rook = pieces.get(rf)!; pieces.delete(rf); pieces.set(rt, rook); rook.sq = rt;
       }
+      hist.push({ from: m.from, to: m.to, color: m.color, mover, victim, victimSq, rook, rookFrom: rf, rookTo: rt, promo,
+        slot: plan.segs.find((x) => x.who === 'captured')?.to, pawnSlot: plan.segs.find((x) => x.who === 'pawnOut')?.to });
       for (const s of plan.segs) {
         const o = s.who === 'mover' || s.who === 'pawnOut' ? mover : s.who === 'captured' ? victim : s.who === 'rook' ? rook : promo;
         if (o) objs.set(s, o);
       }
       const lastSq = [m.from, m.to];
       plays.push({ plan, t0: performance.now(), objs, done: () => { showLast(lastSq, performance.now()); done(); } });
+    });
+  }
+  // Undo the last move with a reversed plan (motion.reversePlan): pieces go back, the captured row shrinks.
+  const lastSlots = () => ({ slot: hist.at(-1)?.slot, pawnSlot: hist.at(-1)?.pawnSlot });
+  function undo(plan: Plan) {
+    return new Promise<void>((done) => {
+      const h = hist.pop()!;
+      pieces.delete(h.to);
+      h.mover.sq = h.from; pieces.set(h.from, h.mover);
+      if (h.victim) { h.victim.sq = h.victimSq; pieces.set(h.victimSq, h.victim); captured[h.color][h.victim.type === 'p' ? 'p' : 'o']--; }
+      if (h.rook) { pieces.delete(h.rookTo); h.rook.sq = h.rookFrom; pieces.set(h.rookFrom, h.rook); }
+      if (h.promo) captured[h.color === 'w' ? 'b' : 'w'].p--;
+      const objs = new Map<Seg, Piece>();
+      for (const sg of plan.segs) {
+        const o = sg.who === 'mover' || sg.who === 'pawnOut' ? h.mover : sg.who === 'captured' ? h.victim : sg.who === 'rook' ? h.rook : h.promo;
+        if (o) objs.set(sg, o);
+      }
+      [...last].forEach((m) => { m.visible = false; });
+      const prev = hist.at(-1);
+      plays.push({ plan, t0: performance.now(), objs, done: () => {
+        if (h.promo) { scene.remove(h.promo.holder); all.delete(h.promo); }
+        if (prev) showLast([prev.from, prev.to], performance.now());
+        done();
+      } });
     });
   }
   function playReturn(plan: Plan, from: string) {
@@ -275,7 +306,7 @@ export function createScene(host: HTMLElement, opts: SceneOpts) {
       const latest = new Map<Piece, Seg>();
       for (const [s, o] of pl.objs) if (t >= s.t0 && (!latest.has(o) || s.t0 >= latest.get(o)!.t0)) latest.set(o, s);
       for (const [o, s] of latest) {
-        if (s.who === 'promo') o.holder.visible = true;
+        if (s.who === 'promo') o.holder.visible = !s.rev || t < s.t0 + s.dur; // undo: the promoted piece lifts away
         const p = sample(s, t), q = sample(s, t - 16);
         let y = p.y;
         const after = t - (s.t0 + s.dur);
@@ -329,22 +360,41 @@ export function createScene(host: HTMLElement, opts: SceneOpts) {
     }
   }
 
-  // ---- Camera: play view behind your side, pitched 58 degrees ----
+  // ---- Camera: play view behind a side, pitched 58 degrees; walks round the table in pass and play ----
   const camera = new T.PerspectiveCamera(36, 1, 0.1, 200);
-  let side: Color = 'w';
+  let az = 0, rise = 0, pull = 0; // az: 0 behind White, PI behind Black
   function placeCamera() {
     const w = host.clientWidth, h = host.clientHeight, aspect = w / h;
     camera.aspect = aspect; camera.fov = aspect < 1 ? 36 : 32;
     const hfov = 2 * Math.atan(Math.tan(camera.fov * PI / 360) * aspect);
     const need = (9.5 * 1.04) / 2; // board with frame plus 4% margin
-    const dist = Math.max(need / Math.tan(hfov / 2), need / Math.tan(camera.fov * PI / 360)) * 1.05;
-    const pitch = 58 * PI / 180, s = side === 'w' ? 1 : -1, lookZ = s * 0.35;
-    camera.position.set(0, dist * Math.sin(pitch), lookZ + s * dist * Math.cos(pitch));
-    camera.lookAt(0, 0, lookZ);
+    const dist = Math.max(need / Math.tan(hfov / 2), need / Math.tan(camera.fov * PI / 360)) * 1.05 * (1 + pull);
+    const pitch = (58 + rise) * PI / 180, sx = Math.sin(az), sz = Math.cos(az), lx = 0.35 * sx, lz = 0.35 * sz;
+    camera.position.set(lx + sx * dist * Math.cos(pitch), dist * Math.sin(pitch), lz + sz * dist * Math.cos(pitch));
+    camera.lookAt(lx, 0, lz);
     camera.updateProjectionMatrix();
     renderer.setSize(w, h);
   }
-  const setSide = (c: Color) => { side = c; placeCamera(); };
+  const azOf = (c: Color) => (c === 'w' ? 0 : PI);
+  type Turn = { az0: number; t0: number; dur: number; fade: boolean; marks: { f: number; res: () => void }[] };
+  let turning: Turn | null = null;
+  const setSide = (c: Color) => { turning = null; az = azOf(c); rise = pull = 0; el.style.opacity = '1'; placeCamera(); };
+  // Walk round to face `c` over `ms`, or cross-fade (reduced motion). at(f) resolves when the walk is f done.
+  function turnTo(c: Color, ms: number, fade: boolean) {
+    const tn: Turn = { az0: az, t0: performance.now(), dur: fade ? 240 : ms, fade, marks: [] };
+    if (Math.abs(Math.cos(az) - Math.cos(azOf(c))) < 1e-6) tn.dur = 0; // already there
+    turning = tn;
+    return { at: (f: number) => new Promise<void>((res) => tn.marks.push({ f, res })) };
+  }
+  function stepTurn(now: number) {
+    const tn = turning; if (!tn) return;
+    const u = tn.dur ? Math.min(1, (now - tn.t0) / tn.dur) : 1;
+    if (tn.fade) { el.style.opacity = String(Math.abs(1 - 2 * u)); if (u >= 0.5) az = tn.az0 + PI; }
+    else { const o = orbitAt(u); az = tn.az0 + PI * o.turn; rise = o.riseDeg; pull = o.pull; }
+    if (tn.dur) placeCamera();
+    tn.marks = tn.marks.filter((m) => (u >= m.f ? (m.res(), false) : true));
+    if (u >= 1) { az = ((az % (2 * PI)) + 2 * PI) % (2 * PI); rise = pull = 0; el.style.opacity = '1'; placeCamera(); turning = null; }
+  }
   new ResizeObserver(placeCamera).observe(host);
 
   // ---- Input: drag and tap-tap ----
@@ -393,7 +443,6 @@ export function createScene(host: HTMLElement, opts: SceneOpts) {
     else opts.onReturn(h.from, drag);
   }
   let selected: Held | null = null; // tap-tap: piece hovering, waiting for its target tap
-  const el = renderer.domElement;
   el.style.touchAction = 'none';
   el.addEventListener('pointerdown', (e) => {
     el.setPointerCapture(e.pointerId);
@@ -406,13 +455,14 @@ export function createScene(host: HTMLElement, opts: SceneOpts) {
       held = selected; selected = null; release(toSq); return;
     }
     if (u && typeof u !== 'string' && opts.canPick(u.sq)) pickUp(u, e);
+    else if (!u) opts.onTapOff();
   });
   el.addEventListener('pointermove', (e) => {
     if (!held) return;
     if (!held.moved && Math.hypot(e.clientX - held.down.x, e.clientY - held.down.y) > 6) held.moved = true;
     if (!held.moved) return;
     const pt = pointerOnPlane(e, TK.liftHover);
-    if (pt) { held.tx = pt.x; held.tz = pt.z + (held.touch ? (side === 'w' ? -0.6 : 0.6) : 0); } // sit above the thumb
+    if (pt) { const k = held.touch ? 0.6 : 0; held.tx = pt.x - k * Math.sin(az); held.tz = pt.z - k * Math.cos(az); } // sit above the thumb
   });
   el.addEventListener('pointerup', () => {
     if (!held) return;
@@ -438,12 +488,48 @@ export function createScene(host: HTMLElement, opts: SceneOpts) {
     if (legal) { const v = sqVec(s!); pool.position.x = v.x; pool.position.z = v.z; (pool.material as T.MeshBasicMaterial).opacity = 0.55; }
   }
 
+  // ---- Hint arrow: a pencil-grey line drawn from piece to square over 400 ms ----
+  const hintMat = new T.MeshBasicMaterial({ color: '#a7a49c', transparent: true, opacity: 0, depthTest: false, depthWrite: false });
+  const shaft = new T.Mesh(new T.PlaneGeometry(1, 0.075).rotateX(-PI / 2).translate(0.5, 0, 0), hintMat);
+  const head = new T.Mesh(new T.ShapeGeometry(new T.Shape([new T.Vector2(0, -0.17), new T.Vector2(0.3, 0), new T.Vector2(0, 0.17)])).rotateX(-PI / 2), hintMat);
+  const hintArrow = new T.Group(); hintArrow.add(shaft, head); hintArrow.visible = false; hintArrow.renderOrder = shaft.renderOrder = head.renderOrder = 5; scene.add(hintArrow);
+  let hintT = -1, hintLen = 0, hintOut = -1;
+  function showHint(from: string, to: string) {
+    const a = sqVec(from), b = sqVec(to), dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz);
+    hintArrow.position.set(a.x + dx / d * 0.2, BOARD_Y + 0.012, a.z + dz / d * 0.2);
+    hintArrow.rotation.y = Math.atan2(-dz, dx); hintLen = d - 0.2 - 0.3 - 0.05;
+    hintArrow.visible = true; hintT = performance.now(); hintOut = -1;
+  }
+  const hideHint = () => { if (hintArrow.visible && hintOut < 0) hintOut = performance.now(); };
+  function stepHint(now: number) {
+    if (!hintArrow.visible) return;
+    const u = Math.min(1, (now - hintT) / 400), e = 1 - (1 - u) ** 3;
+    shaft.scale.x = Math.max(1e-3, hintLen * e); head.position.x = hintLen * e; head.scale.setScalar(Math.min(1, u * 3));
+    const fade = hintOut < 0 ? 1 : 1 - (now - hintOut) / 250;
+    hintMat.opacity = 0.8 * Math.max(0, fade);
+    if (fade <= 0) hintArrow.visible = false;
+  }
+
+  // ---- Premove: a ghost of the piece at 40% on its target square ----
+  let ghost: T.Object3D | null = null;
+  function setGhost(pm: { from: string; to: string } | null) {
+    if (ghost) { scene.remove(ghost); ghost = null; }
+    const p = pm && pieces.get(pm.from); if (!p || !pm) return;
+    ghost = new T.Group(); ghost.add(p.inner.clone()); // keep the node's own (quantization) transform
+    ghost.traverse((o) => {
+      const m = o as T.Mesh; if (!m.isMesh) return;
+      m.material = (m.material as T.Material).clone(); Object.assign(m.material, { transparent: true, opacity: 0.4, depthWrite: false });
+      m.castShadow = false;
+    });
+    const v = sqVec(pm.to); ghost.position.set(v.x, BOARD_Y, v.z); scene.add(ghost);
+  }
+
   // ---- Frame loop ----
   // ponytail: renders every frame; render-on-demand (motion-spec) when battery matters
   let prev = performance.now();
   renderer.setAnimationLoop((now: number) => {
     const dt = Math.min(50, now - prev); prev = now;
-    stepPlays(now); stepHeld(now, dt); stepTips(now);
+    stepPlays(now); stepHeld(now, dt); stepTips(now); stepTurn(now); stepHint(now);
     if (shownTargets.length) { // dots fade in nearest first, 8 ms per square
       const from = sqVec(targetsFrom); let di = 0, ri = 0;
       for (const t of shownTargets) {
@@ -470,5 +556,5 @@ export function createScene(host: HTMLElement, opts: SceneOpts) {
     return { x: r.left + (p.x + 1) / 2 * r.width, y: r.top + (1 - p.y) / 2 * r.height };
   };
   const ready = Promise.all([setReady, envReady]);
-  return { ready, reset, setSide, play, playReturn, slotFor, setCheck, tipKing, drawGlow, screenOf, clearSelection: () => { selected = null; clearTargets(); }, pieceAt: (s: string) => pieces.get(s) };
+  return { ready, reset, setSide, turnTo, play, playReturn, undo, lastSlots, showHint, hideHint, setGhost, slotFor, setCheck, tipKing, drawGlow, screenOf, clearSelection: () => { selected = null; clearTargets(); }, pieceAt: (s: string) => pieces.get(s) };
 }

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#120a06">
-  <title>Fireside Chess · feel prototype</title>
+  <title>Fireside Chess</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="./src/style.css">
 </head>
@@ -13,12 +13,16 @@
 
   <div class="top">
   <header class="rail">
-    <label>Bot <select id="level"></select></label>
-    <label>You play <select id="color"><option value="w">White</option><option value="b">Black</option><option value="r">Either</option></select></label>
+    <label>Play <select id="mode"><option value="bot">Bot</option><option value="pass">Pass and play</option></select></label>
+    <label id="levelLabel">Bot <select id="level"></select></label>
+    <label id="colorLabel">You play <select id="color"><option value="w">White</option><option value="b">Black</option><option value="r">Either</option></select></label>
+    <label id="ownerLabel" hidden>Which side are you? <select id="owner"><option value="w">White</option><option value="b">Black</option><option value="n">Neither</option></select></label>
     <label>Clock <select id="time">
       <option value="0">Untimed</option><option value="180+2">3+2</option><option value="300+0">5+0</option><option value="600+0" selected>10+0</option>
     </select></label>
     <button id="new">New game</button>
+    <button id="undo" hidden>Undo</button>
+    <button id="hint" hidden>Hint</button>
     <button id="resign">Resign</button>
     <button id="tuneBtn" aria-expanded="false" aria-controls="tune">Tune</button>
   </header>
@@ -27,8 +31,12 @@
       <h2>Motion tuning</h2>
       <label>Move speed <select id="speed"></select></label>
       <label class="check"><input type="checkbox" id="autoQueen"> Always promote to a queen</label>
+      <label>Pass-and-play camera <select id="camMode"><option value="turn">Turn camera</option><option value="fast">Fast turn</option><option value="fixed">Fixed view</option></select></label>
       <div id="sliders"></div>
       <div class="row"><button id="tokReset">Reset to spec</button><button id="tokCopy">Copy values</button></div>
+      <h2>Saved games</h2>
+      <div class="row"><button id="export">Export games</button><label class="file">Import<input type="file" id="importFile" accept=".json,application/json"></label></div>
+      <p class="hint" id="dataMsg" role="status"></p>
     </aside>
   </div>
   <div class="clock" id="clockBottom" hidden></div>
@@ -45,7 +53,7 @@
     <form method="dialog">
       <h2 id="endTitle"></h2>
       <p id="endSub"></p>
-      <fieldset>
+      <fieldset id="feltSet">
         <legend>How human did the bot feel?</legend>
         <div class="stars">
           <label><input type="radio" name="felt" value="1">1</label><label><input type="radio" name="felt" value="2">2</label><label><input type="radio" name="felt" value="3">3</label><label><input type="radio" name="felt" value="4">4</label><label><input type="radio" name="felt" value="5">5</label>

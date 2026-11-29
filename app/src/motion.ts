@@ -5,7 +5,7 @@ import { tokens as T } from './tokens.ts';
 export type Vec = { x: number; z: number };
 export type Path = 'carry' | 'hop' | 'slide' | 'drop' | 'down' | 'return' | 'toRow';
 export type Who = 'mover' | 'captured' | 'rook' | 'pawnOut' | 'promo';
-export type Seg = { who: Who; path: Path; from: Vec; to: Vec; t0: number; dur: number; peak: number; startY: number; endY: number };
+export type Seg = { who: Who; path: Path; from: Vec; to: Vec; t0: number; dur: number; peak: number; startY: number; endY: number; rev?: boolean };
 export type SoundKind = 'place' | 'capture' | 'slide' | 'pickup' | 'check' | 'clock' | 'tap';
 export type Cue = { at: number; kind: SoundKind; vol: number; piece: string; len?: number };
 export type Plan = { segs: Seg[]; cues: Cue[]; contact: number; end: number };
@@ -18,6 +18,7 @@ export type PlanOpts = {
   fromY?: number;                              // piece already lifted (tap-selected) to this height
   check?: boolean; timed?: boolean;
   slot?: Vec; pawnSlot?: Vec;                  // captured-row spots for a captured piece / promoted pawn
+  speed?: number;                              // overrides the Move speed setting (0 = Instant)
 };
 
 // The captured row stands on the desk, this far below the board's playing surface.
@@ -29,7 +30,7 @@ export const minJerk = (t: number) => t * t * t * (10 - 15 * t + 6 * t * t);
 const easeLift = (t: number) => 1 - Math.pow(1 - t, 3); // close to cubic-bezier(.2,.8,.3,1)
 
 export function planMove(m: MoveIn, o: PlanOpts = {}): Plan {
-  const k = T.speed * (o.bot ? T.botSpeed : 1), d0 = o.bot ? T.botDelayMs : 0;
+  const k = (o.speed ?? T.speed) * (o.bot ? T.botSpeed : 1), d0 = o.bot ? T.botDelayMs : 0;
   const ms = (v: number) => v * k;
   const a = sq(m.from), b = sq(m.to);
   const cheb = Math.max(Math.abs(b.x - a.x), Math.abs(b.z - a.z)), dist = Math.hypot(b.x - a.x, b.z - a.z);
@@ -91,7 +92,7 @@ export function planReturn(drag: { x: number; y: number; z: number }, home: stri
 
 // Position of a segment at time t (ms since the plan started). y is height above the board.
 export function sample(s: Seg, t: number) {
-  const u = clamp((t - s.t0) / s.dur, 0, 1), h = minJerk(u);
+  const u0 = s.dur > 0 ? clamp((t - s.t0) / s.dur, 0, 1) : t >= s.t0 ? 1 : 0, u = s.rev ? 1 - u0 : u0, h = minJerk(u);
   let x = s.from.x + (s.to.x - s.from.x) * h, z = s.from.z + (s.to.z - s.from.z) * h, y = 0;
   if (s.path === 'carry' || s.path === 'hop' || s.path === 'slide') y = s.startY * (1 - u) ** 2; // already lifted: blend down
   switch (s.path) {
@@ -99,7 +100,7 @@ export function sample(s: Seg, t: number) {
     case 'hop': y += s.peak * 4 * u * (1 - u); break;
     case 'toRow': y = s.peak * 4 * u * (1 - u) + s.endY * h; break;
     case 'carry': {
-      const rise = Math.min(T.hoverMs / s.dur, 0.3), fall = Math.min(T.placeMs / s.dur, 0.35);
+      const rise = Math.min(T.hoverMs / s.dur, 0.3) || 0.3, fall = Math.min(T.placeMs / s.dur, 0.35) || 0.35;
       y += u < rise ? s.peak * easeLift(u / rise) : u > 1 - fall ? s.peak * (1 - ((u - 1 + fall) / fall) ** 2) : s.peak;
       break;
     }
@@ -108,4 +109,47 @@ export function sample(s: Seg, t: number) {
     case 'return': y = s.startY * (1 - u) + s.peak * Math.sin(Math.PI * u); break;
   }
   return { x, y, z, u };
+}
+
+// Undo (motion-spec "Undo and takeback"): the move's own plan played backward at 0.8x the time.
+// Each piece lands where its forward segment started; same sounds at 70% volume.
+export function reversePlan(p: Plan, k = 0.8): Plan {
+  const segs = p.segs.map((s) => ({ ...s, t0: (p.end - s.t0 - s.dur) * k, dur: s.dur * k, rev: true }));
+  const cues: Cue[] = [];
+  for (const s of segs) {
+    if (s.path === 'slide') cues.push({ at: s.t0, kind: 'slide', vol: 0.7, piece: 'p', len: s.dur });
+    if (s.who !== 'promo') cues.push({ at: s.t0 + s.dur, kind: 'place', vol: 0.7, piece: 'p' });
+  }
+  const end = Math.max(0, ...segs.map((s) => s.t0 + s.dur)) + T.settleMs * T.speed;
+  return { segs, cues: cues.sort((a, b) => a.at - b.at), contact: end, end };
+}
+
+// Pass-and-play camera walk (motion-spec "Two-player turning camera"): at u in 0..1, how far round
+// the half turn it is, how many degrees it has risen and how much it has pulled back.
+export function orbitAt(u: number) {
+  u = clamp(u, 0, 1);
+  const bump = Math.sin(Math.PI * u);
+  return { turn: (1 - Math.cos(Math.PI * u)) / 2, riseDeg: 10 * bump, pull: 0.06 * bump };
+}
+
+// Premove targets: where the piece could go once the opponent has moved, by geometry alone (any square
+// on its lines, pawn diagonals always). The real move is checked when it is played.
+export function premoveTargets(square: string, piece: string, color: 'w' | 'b'): string[] {
+  const f = square.charCodeAt(0) - 97, r = Number(square[1]) - 1, out: string[] = [];
+  const add = (df: number, dr: number) => { const x = f + df, y = r + dr; if (x >= 0 && x < 8 && y >= 0 && y < 8) out.push(String.fromCharCode(97 + x) + (y + 1)); };
+  const rays = (dirs: number[][]) => dirs.forEach(([a, b]) => { for (let i = 1; i < 8; i++) add(a * i, b * i); });
+  const diag = [[1, 1], [1, -1], [-1, 1], [-1, -1]], line = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  const fwd = color === 'w' ? 1 : -1;
+  switch (piece) {
+    case 'p': add(0, fwd); if (r === (color === 'w' ? 1 : 6)) add(0, 2 * fwd); add(1, fwd); add(-1, fwd); break;
+    case 'n': [[1, 2], [2, 1], [2, -1], [1, -2], [-1, -2], [-2, -1], [-2, 1], [-1, 2]].forEach(([a, b]) => add(a, b)); break;
+    case 'b': rays(diag); break;
+    case 'r': rays(line); break;
+    case 'q': rays([...diag, ...line]); break;
+    case 'k':
+      [...diag, ...line].forEach(([a, b]) => add(a, b));
+      if (square === (color === 'w' ? 'e1' : 'e8')) { add(2, 0); add(-2, 0); }
+      break;
+  }
+  return out;
 }

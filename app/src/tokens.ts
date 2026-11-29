@@ -16,8 +16,8 @@ export const tokens = {
   followOmega: 28, followOmegaHeavy: 24, followDamping: 0.9,
   botSpeed: 1.15, botDelayMs: 250,
   checkDelayMs: 60,
-  speed: 1, // Move speed setting: Relaxed 1.2, Standard 1, Brisk 0.7
+  speed: 1, // Move speed setting: Relaxed 1.2, Standard 1, Brisk 0.7, Instant 0
 };
 export type Tokens = typeof tokens;
 
-export const SPEEDS = { Relaxed: 1.2, Standard: 1, Brisk: 0.7 } as const;
+export const SPEEDS = { Relaxed: 1.2, Standard: 1, Brisk: 0.7, Instant: 0 } as const;

@@ -138,3 +138,64 @@ Open both pages on your iPhone and paste the results back:
 - Bot Speed Test
 
 These don't block Plan 1. They confirm the High tier and the bot start-up time on iOS.
+
+---
+
+## Plan 5 · Step 1, core play
+
+**Goal:** finish the v1 play loop on top of `app/`: pass-and-play with the turning camera, undo and hints in casual games, premoves, and every game saved on the device. Review, insights and Practice are later steps; this step only stores what they will need.
+
+### What it does
+
+| Area | Behaviour | Source |
+| --- | --- | --- |
+| Mode picker | Rail gets **Bot / Pass and play**. Pass and play hides the level picker and asks "Which side are you?" (White, Black, Neither). Neither still saves the game, but marks it not for analysis | PRD #15, coaching-spec "Player in pass and play" |
+| Turning camera | After each pass-and-play move: settle, 250 ms beat, 180° orbit in 1.6 s (ease-in-out sine, rises 10° and pulls back 6% at the midpoint). The next player can touch a piece at 70% of the orbit; their clock starts when it ends. Clocks swap top and bottom mid-orbit. Setting: Turn (default), Fast turn (1.0 s), Fixed view. Reduced motion uses a 240 ms cross-fade | motion-spec "Two-player turning camera" |
+| Casual games | A game is casual when it is **untimed**. Undo and Hint buttons show only in casual games | PRD "Move aids" |
+| Undo | Against the bot it takes back your move and the bot's reply; in pass and play, the last move. Each move plays backward along its own path at 0.8× time, and captured pieces fly back from the row. Sounds play at 70% volume. Each undo is counted on the game | motion-spec "Undo and takeback", coaching-spec "Assists used" |
+| Hint | Stockfish (already loaded for levels 7–8) searches the position to depth 12. A pencil-grey arrow is drawn from the piece to the square over 400 ms and fades after your next move. Counted on the game | ui-kit "Hint" |
+| Premoves | Timed bot games only. While the bot thinks you can pick up a piece and set one move. Its ghost sits at 40% on the target square, and a tap off the board clears it. When the bot moves, the premove plays at Instant speed if it is still legal and is dropped quietly if not. Also from the spec: under 10 s on your clock, your moves play at Brisk | PRD "Move aids", ui-kit "Premove", motion-spec move speed |
+| Saved games | Every game is written to IndexedDB, finished or abandoned: date, mode, bot level or "pass and play", owner side, result and how it ended, time control, undo and hint counts, and PGN with clock times (`[%clk]`). The felt-human rating and note join the same record. `navigator.storage.persist()` is requested on the first save | PRD "Game storage", coaching-spec "Per game" |
+| Resume | The game in progress is saved after every move. Reloading the page puts you back in it, clocks paused until your first touch | Not in the spec; without it a phone killing the tab loses the game |
+| Backup | **Export games** downloads one JSON file. **Import** reads it back and skips games already stored | PRD "Backup" |
+
+### How it's built
+
+- `src/store.ts` (new): plain IndexedDB, one `games` store keyed by id, about 40 lines. Dexie (PRD's suggestion) is skipped because one store with put, get and getAll doesn't need it.
+- `src/record.ts` (new, pure): builds the game record and the clocked PGN from chess.js, decides undo depth and whether a premove is still legal. Tested in `record.test.ts`.
+- `motion.ts`: a reversed plan for undo, plus the camera orbit curve. New checks go in `motion.test.ts`.
+- `scene.ts`: camera orbit and fade, playing a plan backward, hint arrow, premove ghost.
+- `bot.ts`: export a `hint(fen)` that uses the existing `search`.
+- `main.ts` and `index.html`: mode, owner-side, Undo, Hint, Export and Import controls, still as plain buttons; the Study Desk UI kit is a later step. `copyAll` reads from the new store.
+- The felt-human results already in `localStorage` move into IndexedDB once, so nothing collected so far is lost.
+
+### Not in this step
+
+- Review screen, game list, analysis, insights, Practice: step 2 and 3. The saved records already carry what they need.
+- Opening names and ECO codes, which need the bundled opening book from step 3.
+- Undo and hints in timed games, and more than one queued premove.
+- Draw offers. The spec doesn't ask for them; tell me if you want them.
+
+### Checks
+
+- `npm test`: the motion checks, plus new ones for the reversed plan, the orbit (at 70% and 100%), undo depth, premove legality and the record/PGN round trip.
+- In the browser at phone size: a pass-and-play game with Turn, Fast and Fixed views; undo through a capture, castling and a promotion; a hint; a premove that plays and one that gets dropped; a reload mid-game that resumes; export, clear the data, import.
+
+**Approved 29 Nov. Built 29 Nov.** 19 checks pass (`npm test`), and the build type-checks.
+
+Checked in a desktop browser at phone size:
+- Pass and play: the camera walks round to Black after White moves, and back to White after an undo.
+- Undo puts pieces back correctly after a capture, castling, and a promotion that captured.
+- A hint draws its arrow.
+- A premove plays at Instant when the bot replies; an illegal one is dropped.
+- A reload mid-game resumes with the moves, the captured rows and both clocks, and the clock waits for a touch.
+- A resigned game is saved with its result, its clocks and the felt-human rating. A game left for a new one is kept, marked abandoned.
+
+Not yet checked:
+- The reduced-motion cross-fade.
+- Export and import in the browser. Import's filtering is covered by a test.
+- How the camera walk feels on a phone.
+
+Shortcuts:
+- Premove targets use geometry only, so the ghost can sit on an illegal square. The move is checked when it plays.
+- The hint arrow draws over the pieces rather than under them.

@@ -88,6 +88,8 @@ export function newGame(l: number) {
   level = LEVELS[l]; kept = 0; lowEvals = 0;
   serial(async () => { send('ucinewgame'); send('isready'); await until((x) => x === 'readyok'); });
 }
+// Casual-game hint: the engine's best move at depth 12.
+export const hint = (fen: string) => search(fen, 'depth 12').then((r) => r.best);
 export const stats = () => ({ level: level.name, keptMistakes: kept });
 
 // Human pace: quick on forced moves and recaptures, slower when the choice is open.
