@@ -1,0 +1,8 @@
+node_modules
+dist
+# built by npm install / npm run model
+public/sf
+public/ort
+public/models
+assets-src
+public/basis

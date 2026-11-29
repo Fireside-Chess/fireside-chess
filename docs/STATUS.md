@@ -1,6 +1,6 @@
 # Status (29 Nov 2026)
 
-Planning and design are done. The build has not started. The docs in this folder were exported from the project's Claude Docs on 29 Nov 2026; the online originals may be edited later, so treat them as the latest copy only until then.
+Planning and design are done. The feel prototype is built in [`../app/`](../app/) (29 Nov) and is ready to play on phones. The docs in this folder were exported from the project's Claude Docs on 29 Nov 2026; the online originals may be edited later, so treat them as the latest copy only until then.
 
 ## Docs
 
@@ -15,6 +15,7 @@ Planning and design are done. The build has not started. The docs in this folder
 | [maia3-test-findings.md](maia3-test-findings.md) | Maia3 speed and strength test, changes to the level plan |
 | [online-play.md](online-play.md) | Online invite games on Cloudflare Durable Objects |
 | [3d-assets-plan.md](3d-assets-plan.md) | High-res 3D board and pieces plan |
+| [PLANS.md](PLANS.md) | The four plans approved on 29 Nov and their progress |
 
 ## Approved decisions
 
@@ -33,8 +34,8 @@ Planning and design are done. The build has not started. The docs in this folder
 
 ## Next steps
 
-1. **Feel prototype.** One playable board with real motion, sound and bot to tune timings and bot levels with friends. Needs the owner's go-ahead before starting.
-2. **Final Blender set.** High-detail board and Study Set model plus the knight sculpt, then bake and compress (glTF Transform, KTX2) for phones. Confirm before starting.
+1. **Feel prototype: built.** Play it on phones over Wi-Fi (see [`../app/README.md`](../app/README.md)), tune the motion in the Tune drawer, and have friends rate each bot level. Approved plans are in [PLANS.md](PLANS.md).
+2. **Blender set: built** and in the prototype. The board and pieces are modelled in Blender with scanned CC0 veneers; the knight is approved, reflections use a CC0 HDRI, and the desk's light is baked. Open items are listed under Plan 3 in [PLANS.md](PLANS.md).
 3. Phone checks still open: an iPhone run of the board phone test and the bot speed test.
 4. Then the full build, following the PRD phases.
 
@@ -42,7 +43,8 @@ Planning and design are done. The build has not started. The docs in this folder
 
 - `mockups/`: the 3D mockup scene (`scene.js`) and a test render.
 - `sounds/`: the v0.1 sound set as WAV and MP3, with `CREDITS.md`.
-- `prototypes/3d-plan/`: board test scenes, the phone test page and the Study Set piece profiles (`pieces/profiles.js`).
+- `app/`: the feel prototype (Vite + TypeScript + three.js). The Study Set piece profiles now live in `app/src/profiles.js`.
+- `prototypes/3d-plan/`: the phone test page and the piece render page.
 - `prototypes/bot-spike/`: the Maia3 and Stockfish test scripts and results.
 
 Interactive pages that only exist online (Study Set pieces, Piece Motion Lab, Sound Board, mood boards and mockups) are in the project's artifacts on claude.ai.

@@ -4,7 +4,7 @@
 import * as T from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { PIECES, KNIGHT } from './profiles.js';
+import { PIECES, KNIGHT } from '../../../app/src/profiles.js';
 const q = new URLSearchParams(location.search), view = q.get('view') || 'light';
 const W = +(q.get('w') || 1400), H = +(q.get('h') || 700);
 const r = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });

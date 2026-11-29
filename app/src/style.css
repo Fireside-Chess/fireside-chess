@@ -1,0 +1,43 @@
+/* Plain controls for the prototype; the Study Desk UI kit comes in the full build. */
+:root { --ink: #f1e4cc; --muted: #b9a585; --brass: #d6ab5c; --oxblood: #4a1612; --panel: #1d120c; color-scheme: dark; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #120a06; color: var(--ink); font: 15px/1.4 Georgia, 'Times New Roman', serif; overflow: hidden; }
+#stage { position: fixed; inset: 0; }
+#stage canvas { display: block; }
+
+.top { position: fixed; top: 0; left: 0; right: 0; z-index: 2; display: flex; flex-direction: column; align-items: flex-end; pointer-events: none; }
+.top > * { pointer-events: auto; }
+.rail { align-self: stretch; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center;
+  padding: max(8px, env(safe-area-inset-top)) 10px 8px; background: linear-gradient(#3a110e, var(--oxblood)); border-bottom: 1px solid #8a6a35; }
+.rail label { display: flex; gap: 4px; align-items: center; color: var(--muted); font-size: 13px; }
+select, button, textarea { font: inherit; color: var(--ink); background: #2a1810; border: 1px solid #8a6a35; border-radius: 6px; padding: 6px 9px; min-height: 36px; }
+button { cursor: pointer; background: linear-gradient(#e0bb6e, #a9803c); color: #2a1408; border-color: #6e5226; font-weight: 600; }
+button:focus-visible, select:focus-visible, textarea:focus-visible, input:focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
+
+.clock { margin: 8px 12px 0;  padding: 4px 12px; border-radius: 6px; background: #f4ead6; color: #2a1408; font: 600 22px/1.2 Georgia, serif;
+  font-variant-numeric: tabular-nums; box-shadow: 0 2px 8px #0008; z-index: 1; }
+.clock.active { outline: 2px solid var(--brass); }
+.clock.low { color: #9b2a1e; }
+#clockBottom { position: fixed; right: 0; bottom: max(14px, env(safe-area-inset-bottom)); }
+#status { position: fixed; left: 12px; bottom: max(14px, env(safe-area-inset-bottom)); margin: 0; color: var(--muted); font-style: italic; z-index: 1; text-shadow: 0 1px 3px #000; }
+
+#tune { align-self: flex-start; margin: 8px; max-height: calc(100dvh - 260px); width: min(320px, calc(100vw - 16px)); overflow: auto; padding: 12px; background: #1d120ce8; border: 1px solid #8a6a35; border-radius: 8px; z-index: 3; }
+#tune h2, dialog h2 { margin: 0 0 8px; font-weight: 600; color: var(--brass); }
+#tune label { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; font-size: 13px; color: var(--muted); margin: 8px 0; }
+#tune label input[type=range] { grid-column: 1 / -1; width: 100%; accent-color: var(--brass); }
+#tune label.check { display: flex; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+
+dialog { background: #f4ead6; color: #2a1408; border: 1px solid #8a6a35; border-radius: 10px; max-width: min(420px, calc(100vw - 24px)); }
+dialog::backdrop { background: #0008; }
+dialog h2 { color: #4a1612; }
+dialog textarea { width: 100%; background: #fffaf0; color: #2a1408; margin-top: 4px; }
+dialog fieldset { border: 1px solid #c9b28a; border-radius: 8px; }
+.stars { display: flex; gap: 6px; }
+.stars label { display: flex; flex-direction: column; align-items: center; padding: 6px 10px; border: 1px solid #c9b28a; border-radius: 6px; cursor: pointer; }
+.stars input { margin: 0 0 2px; }
+.hint { font-size: 12.5px; color: #6f5f50; margin: 6px 0 0; }
+.promo { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.promo button { font-size: 18px; min-height: 52px; }
+
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto; } }
