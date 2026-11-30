@@ -2,6 +2,7 @@
 // Levels 1-6: Maia3 policy, always sampled. 4-6: Stockfish vetoes blunders once the game's budget is spent.
 // 7: limited Stockfish, Maia breaks near-ties. 8: full Stockfish.
 import type { Chess } from 'chess.js';
+import { winPct } from './review.ts';
 
 export type Level = { name: string; elo: number; temp?: number; budget?: number; sfElo?: number; full?: boolean };
 export const LEVELS: Level[] = [
@@ -17,7 +18,6 @@ export const LEVELS: Level[] = [
 export const BLUNDER_WIN_PCT = 20; // win-chance drop that counts as a kept mistake (findings doc)
 
 const base = new URL(import.meta.env.BASE_URL, location.href).href;
-export const winPct = (cp: number) => 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * Math.max(-1500, Math.min(1500, cp)))) - 1);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 // ---- Stockfish (UCI over a worker) ----
@@ -33,7 +33,8 @@ let sfQueue: Promise<unknown> = Promise.resolve();
 const serial = <R>(job: () => Promise<R>): Promise<R> => { const p = sfQueue.then(job); sfQueue = p.catch(() => {}); return p; };
 const score = (l: string) => { const m = l.match(/score (cp|mate) (-?\d+)/); return !m ? null : m[1] === 'cp' ? +m[2] : +m[2] > 0 ? 10000 - +m[2] : -10000 - +m[2]; };
 
-// Search and return { best, lines: Map<uci, cp from side-to-move view> } at the deepest finished depth.
+// Search and return { best, lines: Map<uci, cp from side-to-move view> } at the deepest finished depth,
+// plus each line's depth (byMove), since a line seen only at a shallow depth stays in `lines`.
 function search(fen: string, go: string, multipv = 1, opts: Record<string, string> = {}) {
   return serial(async () => {
     for (const [k, v] of Object.entries({ MultiPV: String(multipv), UCI_LimitStrength: 'false', ...opts })) send(`setoption name ${k} value ${v}`);
@@ -46,7 +47,7 @@ function search(fen: string, go: string, multipv = 1, opts: Record<string, strin
       if (!mv || cp == null || l.includes('bound')) continue;
       const prev = byMove.get(mv); if (!prev || d >= prev.d) byMove.set(mv, { d, cp });
     }
-    return { best: bm.split(' ')[1], lines: new Map([...byMove].map(([m, v]) => [m, v.cp])) };
+    return { best: bm.split(' ')[1], lines: new Map([...byMove].map(([m, v]) => [m, v.cp])), byMove };
   });
 }
 
@@ -90,6 +91,12 @@ export function newGame(l: number) {
 }
 // Casual-game hint: the engine's best move at depth 12.
 export const hint = (fen: string) => search(fen, 'depth 12').then((r) => r.best);
+// Review: the top two lines at depth 12, scored from White's side.
+export async function analysePosition(fen: string) {
+  const r = await search(fen, 'depth 12', 2), s = fen.split(' ')[1] === 'w' ? 1 : -1, top = r.byMove.get(r.best);
+  const second = [...r.byMove].filter(([m, v]) => m !== r.best && v.d === top?.d).sort((a, b) => b[1].cp - a[1].cp)[0];
+  return { best: r.best, cp: s * (top?.cp ?? 0), cp2: second ? s * second[1].cp : null };
+}
 export const stats = () => ({ level: level.name, keptMistakes: kept });
 
 // Human pace: quick on forced moves and recaptures, slower when the choice is open.

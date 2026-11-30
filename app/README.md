@@ -52,14 +52,18 @@ To check shapes before packing, render close-ups with `Blender -b assets-src/stu
 | `src/main.ts` | Game flow for bot and pass and play, clock, undo, hints, premoves, resume, end card and "felt human" rating, Tune drawer, export and import |
 | `src/record.ts` | The saved game record, PGN with clock times, undo depth, game result |
 | `src/store.ts` | Saved games in IndexedDB |
+| `src/review.ts` | Review maths: win % lost, move labels, accuracy, eval text |
+| `src/review-screen.ts` | Background game analysis (Stockfish, depth 12, top 2 lines) and the review screen |
 
 ## Collecting feedback
 
 After each game, the end card asks how human the bot felt (1–5) and for a note. Answers are saved with the game on the phone. **Copy all results** copies every saved game (PGN, level, rating, note, current motion values) to paste back into the chat. **Export games** in the Tune drawer downloads the same games as a backup file, and **Import** reads one back.
 
+**Games** (top rail, or **Review** on the end card) lists finished games. Opening one replays it on the board with an eval bar and a mark on every move; on a mistake or blunder the better move is drawn as an arrow. Arrow keys, Home and End step through it.
+
 ## Not built yet
 
-- Review, insights and Practice
+- Insights, tips and Practice (and the review tip, motif tags and phases they need)
 - The Study Desk UI kit
 - PWA and offline use
 - Fire and rain ambience

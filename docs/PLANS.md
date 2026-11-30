@@ -191,11 +191,55 @@ Checked in a desktop browser at phone size:
 - A reload mid-game resumes with the moves, the captured rows and both clocks, and the clock waits for a touch.
 - A resigned game is saved with its result, its clocks and the felt-human rating. A game left for a new one is kept, marked abandoned.
 
+Checked on 30 Nov in the browser:
+- The reduced-motion cross-fade: the board fades out and back in over 233 ms (spec 240 ms) and the view switches sides.
+- Import: a file with one good game and two broken records adds 1 game; importing it again adds none ("1 already here").
+- Export builds `fireside-games-<date>.json` with every game and its analysis, and starts the download.
+
 Not yet checked:
-- The reduced-motion cross-fade.
-- Export and import in the browser. Import's filtering is covered by a test.
 - How the camera walk feels on a phone.
 
 Shortcuts:
 - Premove targets use geometry only, so the ghost can sit on an illegal square. The move is checked when it plays.
 - The hint arrow draws over the pieces rather than under them.
+
+---
+
+## Plan 6 · Step 2, review
+
+**Goal:** open any saved game, replay it on the 3D board and see the engine's view of every move. Insights, tips and Practice are step 3.
+
+### What it does
+
+| Area | Behaviour |
+| --- | --- |
+| Analysis | When a game ends, Stockfish analyses every position in the background at depth 12 with the top 2 lines. Each position is its own engine job, so a bot game started straight after waits for one position at most. Results are kept on the game record (`analysis`: eval, best move and second line per position, from White's side) and never re-run; an interrupted run carries on where it stopped. Imported games are analysed when first opened |
+| Labels | Win % lost per move from the evals before and after: best (the engine's move), good (under 10), inaccuracy (10–19), mistake (20–29), blunder (30+). Both sides are labelled; step 3's stats count only the owner's moves |
+| Accuracy | Per side per game, from win % lost (the common online formula) |
+| Games list | **Games** in the top rail lists finished and abandoned games, newest first: date, opponent, result, your accuracy |
+| Review | The scoresheet sits at the top on paper. The board steps with Start, Back, Forward and End (and arrow keys, Home and End); one step plays at normal speed with sound, jumps are instant. An eval bar runs down the left edge ("M3", "-M2", "#" for mates). Marks follow the ui-kit: gilt star for best, a sepia tick for an inaccuracy, a red underline for a mistake, a red double underline for a blunder, with the label also in the accessible name. On a mistake or blunder the better move is drawn with the hint arrow and named ("Better was Nf3"). **Back to play** resumes an unfinished game or starts a new one. The end card has a **Review** button |
+| Pass and play | Games with no side picked replay without analysis |
+
+### How it's built
+
+- `src/review.ts` (new, pure): `winPct` (moved from `bot.ts`), labels, accuracy, eval text. Tested in `review.test.ts`.
+- `src/review-screen.ts` (new): the background analysis queue and the review screen.
+- `bot.ts`: `analysePosition(fen)` on the existing `search`, which now also returns each line's depth so a shallow second line isn't mistaken for the real one.
+- `record.ts`: optional `analysis` field. `main.ts`, `index.html`, `style.css`: Games list, review panel, eval bar, plain controls.
+
+### Not in this step
+
+- Motif tags, phases, the review tip, stats, Insights, Practice: step 3.
+- Opening names: step 3, with the opening book.
+
+**Approved and built 30 Nov.** 24 checks pass (`npm test`), and the build type-checks.
+
+Checked in the browser:
+- A finished pass-and-play game (Scholar's mate) was fully analysed in the background before Review was pressed, and saved.
+- Marks and accuracy show; Nf6 is a blunder with a g6 arrow; stepping back over Qxf7# brings the pawn back from the captured row; Start and End work.
+- An imported game (fool's mate) is analysed on opening: g4 is a blunder, the bar reads "-M1" before the mate and "#" after.
+- Back to play resumes the unfinished game.
+
+Shortcuts:
+- Jumps replay one move per frame (the scene steps its timelines newest first, so moves can't overlap), so a jump of 80 moves takes about a second.
+- Labels use depth 12; the thresholds are still to tune on the first 50 real games.

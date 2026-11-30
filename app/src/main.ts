@@ -8,6 +8,7 @@ import { loadSounds, play, playCues, unlockAudio, resetGameSounds } from './soun
 import { LEVELS, ready as botReady, newGame as botNewGame, botMove, stats as botStats, hint as botHint } from './bot.ts';
 import { pgnWithClocks, undoPlies, outcome, validRecords, type Color, type GameRecord, type Mode } from './record.ts';
 import { putGame, getGame, allGames } from './store.ts';
+import { createReview, analyse, accuracyOf, live } from './review-screen.ts';
 
 const $ = <E extends HTMLElement>(id: string) => document.getElementById(id) as E;
 const other = (c: Color): Color => (c === 'w' ? 'b' : 'w');
@@ -22,7 +23,7 @@ const saveTokens = () => localStorage.setItem('fireside.tokens', JSON.stringify(
 // you: your side vs the bot; owner: the device owner's side in pass and play (null = neither);
 // viewer: the side the camera sits behind. epoch changes on new game and undo, so stale awaits drop out.
 let chess = new Chess(), mode: Mode = 'bot', you: Color = 'w', owner: Color | null = 'w', viewer: Color = 'w';
-let epoch = 0, busy = false, over = false, turning = false, resumePaused = false;
+let epoch = 0, busy = false, over = false, turning = false, resumePaused = false, reviewing = false;
 let premove: { from: string; to: string } | null = null;
 let rec: GameRecord | null = null;
 const clock = { on: false, ms: { w: 0, b: 0 }, inc: 0, side: null as Color | null, t: 0 };
@@ -35,7 +36,7 @@ const premoving = () => mode === 'bot' && clock.on && chess.turn() !== you;
 const scene = createScene($('stage'), {
   canPick: (sq) => {
     const p = chess.get(sq as any);
-    if (busy || over || turning || !p) return false;
+    if (busy || over || turning || reviewing || !p) return false;
     if (mode === 'pass') return p.color === chess.turn();
     return p.color === you && (chess.turn() === you || premoving());
   },
@@ -162,7 +163,7 @@ const fmt = (ms: number) => {
   const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
 setInterval(() => {
-  if (!clock.on) return;
+  if (!clock.on || reviewing) return;
   const left = (c: Color) => clock.ms[c] - (clock.side === c && !over ? performance.now() - clock.t : 0);
   for (const [el, c] of [[$('clockBottom'), viewer], [$('clockTop'), other(viewer)]] as const) {
     const ms = left(c); el.textContent = fmt(ms);
@@ -226,7 +227,10 @@ function endGame(reason?: 'resignation' | 'time', loser?: Color) {
     scene.drawGlow([kingSq('w'), kingSq('b')]); play('draw');
   }
   status(`${result.title}: ${result.sub}`);
-  if (rec) { chess.setHeader('Result', o.result); Object.assign(rec, { result: o.result, how: o.how, ended: new Date().toISOString() }); save(); }
+  if (rec) {
+    chess.setHeader('Result', o.result); Object.assign(rec, { result: o.result, how: o.how, ended: new Date().toISOString() }); save();
+    analyse(rec, review.refresh).catch((e) => console.error('analysis', e)); // in the background, ready for review
+  }
   const id = epoch;
   setTimeout(() => { if (id === epoch) showEnd(); }, 2200);
 }
@@ -243,11 +247,13 @@ async function showEnd() {
   $('savedCount').textContent = `${(await allGames()).length} games saved on this device`;
 }
 $('end').addEventListener('close', () => {
-  if ($<HTMLDialogElement>('end').returnValue !== 'save' || !rec) return;
+  const how = $<HTMLDialogElement>('end').returnValue;
+  if ((how !== 'save' && how !== 'review') || !rec) return;
   const felt = document.querySelector<HTMLInputElement>('input[name=felt]:checked')?.value;
   Object.assign(rec, { feltHuman: felt ? +felt : null, note: ($('note') as HTMLTextAreaElement).value.trim(), speed: tokens.speed },
     mode === 'bot' ? { keptMistakes: botStats().keptMistakes } : {});
   save();
+  if (how === 'review') openReview(rec);
 });
 // The clipboard API needs HTTPS; over plain Wi-Fi (http://192.168...) fall back to the old copy command.
 async function copyText(text: string, btn: HTMLElement) {
@@ -261,6 +267,40 @@ async function copyText(text: string, btn: HTMLElement) {
   btn.textContent = 'Copied';
 }
 $('copyAll').onclick = async () => copyText(JSON.stringify({ ua: navigator.userAgent, results: await allGames(), tokens }, null, 1), $('copyAll'));
+
+// ---- Review: the saved-games list, and leaving the game for the review screen and coming back ----
+const review = createReview(scene, status);
+async function showGames() {
+  const ol = $('gameList'), games = (await allGames()).filter((g) => g.how || g.result !== '*').sort((a, b) => b.date.localeCompare(a.date));
+  ol.textContent = '';
+  if (!games.length) ol.append(Object.assign(document.createElement('li'), { textContent: 'No finished games yet.' }));
+  for (const saved of games) {
+    const g = live(saved), acc = g.player ? accuracyOf(g, g.player) : null;
+    const res = g.how === 'abandoned' ? 'Left unfinished' : g.result === '1/2-1/2' ? 'Draw'
+      : !g.player ? (g.result === '1-0' ? 'White won' : 'Black won') : (g.result === '1-0') === (g.player === 'w') ? 'Won' : 'Lost';
+    const b = Object.assign(document.createElement('button'), { type: 'button', textContent: [
+      new Date(g.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }),
+      g.mode === 'bot' ? `Bot ${g.level} · ${g.bot}` : 'Pass and play', res, acc != null ? `${acc}%` : '',
+    ].filter(Boolean).join(' · ') });
+    b.onclick = () => { $<HTMLDialogElement>('games').close(); openReview(g); };
+    const li = document.createElement('li'); li.append(b); ol.append(li);
+  }
+  $<HTMLDialogElement>('games').showModal();
+}
+function openReview(r: GameRecord) {
+  if (busy || turning) return; // let a move or the camera walk finish, so the game is saved as it stands
+  epoch++; reviewing = true; premove = null;
+  scene.setGhost(null); scene.clearSelection();
+  document.body.classList.add('reviewing'); $('review').hidden = false;
+  review.open(r);
+}
+function closeReview() {
+  review.close(); reviewing = false;
+  document.body.classList.remove('reviewing'); $('review').hidden = true;
+  if (rec && !over && !rec.how && chess.history().length) resume(rec); else newGame();
+}
+$('gamesBtn').onclick = $('rvGames').onclick = showGames;
+$('rvClose').onclick = closeReview;
 
 // ---- Backup: export and import every game as one JSON file ----
 $('export').onclick = async () => {
@@ -414,4 +454,4 @@ scene.ready.then(async () => {
   const id = localStorage.getItem('fireside.current'), r = id ? await getGame(id).catch(() => undefined) : undefined;
   if (r && r.result === '*' && !r.how && r.pgn) await resume(r); else newGame();
 }).catch((e: unknown) => status(`The board failed to load: ${e}`));
-if (import.meta.env.DEV) Object.assign(window, { __fc: { chess: () => chess, scene, newGame, undo, hint, rec: () => rec, state: () => ({ busy, over, you, mode, viewer, turning, premove, clock }) } });
+if (import.meta.env.DEV) Object.assign(window, { __fc: { chess: () => chess, scene, newGame, undo, hint, rec: () => rec, openReview, allGames, state: () => ({ busy, over, you, mode, viewer, turning, premove, clock }) } });

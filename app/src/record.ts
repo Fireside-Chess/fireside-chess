@@ -1,5 +1,6 @@
 // One saved game (PRD "Game storage", coaching-spec "Per game"). Pure, so it is tested without a browser.
 import { Chess } from 'chess.js';
+import type { Analysis } from './review.ts';
 
 export type Color = 'w' | 'b';
 export type Mode = 'bot' | 'pass';
@@ -17,6 +18,7 @@ export type GameRecord = {
   undos: number; hints: number;
   clocks: number[];             // ms left for the mover after each ply (timed games)
   pgn: string;                  // with [%clk] comments in timed games
+  analysis?: Analysis;          // engine review, filled in after the game (review-screen.ts)
   feltHuman?: number | null; note?: string; keptMistakes?: number; speed?: number; // feel-prototype feedback
 };
 
