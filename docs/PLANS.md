@@ -273,3 +273,20 @@ Fixed on the way: an instant step back in review still waited the 180 ms settle,
 Shortcuts:
 - Motif tags read only the engine's best reply; style thresholds are first guesses against your own opponents.
 - Practice has no spaced repetition: unsolved first, then the longest since solved.
+
+### 3b · Tips and openings
+
+| Area | Behaviour |
+| --- | --- |
+| Openings | `public/openings.json` (464 KB): 3,865 named lines from Lichess's chess-openings list (CC0-1.0), keyed by position so transpositions match. A game's opening is the deepest named position it reached; it leaves the book at its first move into an unknown position. The phase rule now uses it (opening until move 12 or the end of the book, at most 15). Ledger: top openings by colour with score, win % lost per move after the book, first move with White, replies to 1.e4 and 1.d4. Review names the opening |
+| Tips | All 24 templates with the spec's gates (5 games for any tip; 10 for most; 150 moves in a phase; 8 tactic chances; 5 timed games with 30 low-time moves; 5 games in an opening). Tips are worked out over all games, so the filter only changes the ledger |
+| Picking | Up to 2 weaknesses from different groups and 1 strength, weaknesses ranked by a rough cost per game times how often, ties by group order. The shown set changes at most once a day. A weakness retires when its stat improves by a third or it has been off for 10 games, leaving a progress note for a week, and rests 14 days. One stuck for 30 days steps aside for 14. **Not now** hides one for 14 days and the slot refills at once. Tip state is in `localStorage` |
+| Review tip | One line under the summary when a move of yours in that game matches a shown weakness ("Move 7 is the same pattern as your tip about early mistakes."); tapping it jumps there |
+
+Built 30 Nov. 44 checks pass (`npm test`, adding tip gates, templates, the time-control suggestion, picking, the daily limit, retiring, rotating, Not now, the review tip and the opening lookup), and the build type-checks.
+
+Checked in the browser with the 24 test games: three tips show (Loose moved piece, Early trouble, Comebacks); Not now hides Loose moved piece for 14 days and Many openings takes the slot; review shows "English Opening: Great Snake Variation" and the review tip jumps to 7. Qh5; no console errors.
+
+Shortcuts:
+- Tip scores are rough costs, good enough to rank three tips.
+- Insights recomputes every game's facts each time it opens; cache per game if it gets slow past a few hundred games.

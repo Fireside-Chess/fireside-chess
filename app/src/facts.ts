@@ -101,7 +101,7 @@ function motifOf(fen: string, best: string, cp: number): Motif {
 }
 
 // Facts for every move of a fully analysed game, both sides, or null if the analysis isn't complete.
-export function gameFacts(r: GameRecord, h = movesOf(r)): Fact[] | null {
+export function gameFacts(r: GameRecord, h = movesOf(r), bookEnd = 0): Fact[] | null {
   const a = r.analysis;
   if (!a || a.cp.length <= h.length) return null;
   const labels = moveLabels(a, h), tc = r.timeControl, inc = (tc?.inc ?? 0) * 1000;
@@ -111,7 +111,7 @@ export function gameFacts(r: GameRecord, h = movesOf(r)): Fact[] | null {
     const P = new Chess(m.before), A = new Chess(m.after);
     const enemyK = P.findPiece({ type: 'k', color: flip(c) })[0];
     const f: Fact = {
-      ply: i, move: P.moveNumber(), color: c, san: m.san, label: labels[i]!.label, lost: labels[i]!.lost, phase: phaseOf(P), cp: me(i),
+      ply: i, move: P.moveNumber(), color: c, san: m.san, label: labels[i]!.label, lost: labels[i]!.lost, phase: phaseOf(P, bookEnd), cp: me(i),
       capture: !!m.captured,
       aggressive: /[+#]/.test(m.san) || !!m.captured || (m.piece === 'p' && !!enemyK && Math.abs(m.from.charCodeAt(0) - enemyK.charCodeAt(0)) <= 1),
     };

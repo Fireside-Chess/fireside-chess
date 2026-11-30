@@ -57,6 +57,8 @@ To check shapes before packing, render close-ups with `Blender -b assets-src/stu
 | `src/facts.ts` | Per-move coaching facts from the analysis: phase, time spent, motif tags, tactic chances |
 | `src/stats.ts` | Stats over the last 20 eligible games, the style line, and Practice cards |
 | `src/insights-screen.ts`, `src/practice.ts` | The Insights screen and Practice |
+| `src/tips.ts` | The 24 coaching tips, and how they are picked, kept, retired and dismissed |
+| `src/openings.ts`, `public/openings.json` | Opening names and ECO codes from Lichess's chess-openings list (CC0); rebuild with `node scripts/openings.mjs` |
 
 ## Collecting feedback
 
@@ -66,9 +68,10 @@ After each game, the end card asks how human the bot felt (1–5) and for a note
 
 **Insights** shows stats over your last 20 analysed games (10 moves or more) with an accuracy graph and a style line, and analyses any finished game that isn't yet while it's open. **Practice** sets up positions from your own mistakes and missed winning moves; review has a **Practise this** button on those moves.
 
+From 5 games on, Insights shows up to three tips (two weaknesses, one strength), each with your numbers and one thing to try; **Not now** hides one for 14 days. Review names the opening and, when a move in that game matches a current tip, links to it.
+
 ## Not built yet
 
-- Tips, the review tip and opening names (step 3b)
 - The Study Desk UI kit
 - PWA and offline use
 - Fire and rain ambience

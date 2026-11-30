@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Chess } from 'chess.js';
-import { gameFacts, phaseOf, forks, pins } from './facts.ts';
+import { gameFacts, phaseOf, forks, pins, type Fact } from './facts.ts';
 import { MATE } from './review.ts';
 import type { GameRecord } from './record.ts';
 
@@ -132,4 +132,80 @@ test('practice cards: your mistakes and missed chances, unsolved first', () => {
   assert.equal(cards[0].played, 'Nf3');
   const order = practiceOrder(cards, { 'a:2': { tries: 1, solved: '2026-11-30' }, 'o:4': { tries: 2 } });
   assert.deepEqual(order.map((c) => c.id), ['a:4', 'o:4', 'a:2']);
+});
+
+// ---- Tips ----
+import { tipsFor, pickTips, dismiss, reviewTip, emptyState, type Tip } from './tips.ts';
+import { openingOf, epd, type Book } from './openings.ts';
+const fake = (over: Partial<Stats>): Stats => ({ ...stats([]), games: 10, clean: 10, ...over });
+const ids = (ts: Tip[]) => ts.map((t) => t.id);
+
+test('tip gates: nothing under 5 games; tactics need 8 chances', () => {
+  assert.deepEqual(tipsFor({ s: fake({ games: 4, clean: 4 }), games: [] }), []);
+  assert.ok(!ids(tipsFor({ s: fake({ chances: 7, found: 1 }), games: [] })).includes('T1'));
+  const t1 = tipsFor({ s: fake({ chances: 10, found: 3, missed: 7 }), games: [] }).find((t) => t.id === 'T1')!;
+  assert.equal(t1.on, true);
+  assert.equal(t1.says, 'You had a clear winning move 10 times in your last 10 games and found it 3 times.');
+});
+
+test('M1 fires at 30% of games and 3 times, with the player\'s numbers', () => {
+  const on = tipsFor({ s: fake({ tags: { hung_moved_piece: { games: 4, count: 5, cost: 120 } } as Stats['tags'] }), games: [] }).find((t) => t.id === 'M1')!;
+  assert.equal(on.on, true);
+  assert.match(on.says, /^In 4 of your last 10 games/);
+  const off = tipsFor({ s: fake({ tags: { hung_moved_piece: { games: 2, count: 3, cost: 50 } } as Stats['tags'] }), games: [] }).find((t) => t.id === 'M1')!;
+  assert.equal(off.on, false);
+});
+
+test('C1 suggests an increment, or double the base if there is one', () => {
+  const time = { ...stats([]).time, games: 5, lowMoves: 40, lowAccuracy: 40, normalAccuracy: 80, lowThreshold: 30 };
+  const c1 = (control: string) => tipsFor({ s: fake({ time: { ...time, control } }), games: [] }).find((t) => t.id === 'C1')!;
+  assert.equal(c1('180+0').action, 'Try 3+2 instead of 3+0 for a week.');
+  assert.equal(c1('180+2').action, 'Try 6+2 instead of 3+2 for a week.');
+  assert.equal(c1('180+0').on, true);
+});
+
+const tip = (id: string, score: number, extra: Partial<Tip> = {}): Tip => ({
+  id, group: ({ M: 'material', T: 'tactics', C: 'time', P: 'phases', O: 'openings', S: 'strengths' } as const)[id[0] as 'M'],
+  strength: id[0] === 'S', title: id, on: true, value: 0.5, show: (v) => `${v}`, score, says: '', action: '', ...extra,
+});
+
+test('picking: 2 weaknesses from different groups and 1 strength; at most one change a day', () => {
+  const day1 = new Date('2026-12-01T10:00:00Z');
+  const a = pickTips([tip('M1', 5), tip('M2', 8), tip('T1', 3), tip('S2', 1)], emptyState(), day1, 10);
+  assert.deepEqual(ids(a.tips), ['M2', 'T1', 'S2']);
+  const b = pickTips([tip('M1', 5), tip('M2', 8, { value: 0.1 }), tip('T1', 3), tip('S2', 1)], a.state, new Date('2026-12-01T20:00:00Z'), 11);
+  assert.deepEqual(ids(b.tips), ['M2', 'T1', 'S2']);                                 // same day: no change, even though M2 improved
+  const c = pickTips([tip('M1', 5), tip('M2', 8, { value: 0.1 }), tip('T1', 3), tip('S2', 1)], b.state, new Date('2026-12-02T11:00:00Z'), 12);
+  assert.deepEqual(ids(c.tips), ['T1', 'M1', 'S2']);                                 // M2 improved by a third: retired, M1 takes the slot
+  assert.deepEqual(c.notes, ['M2: 0.5 before, 0.1 now.']);
+});
+
+test('retire after 10 games off, rotate after 30 stuck days, and Not now', () => {
+  const start = pickTips([tip('M1', 5)], emptyState(), new Date('2026-12-01T10:00:00Z'), 10);
+  const off = pickTips([], start.state, new Date('2026-12-02T11:00:00Z'), 15);
+  assert.deepEqual(ids(off.tips), []);
+  assert.deepEqual(off.state.shown.map((e) => e.id), ['M1']);                       // off for 5 games: kept, but no longer listed
+  const gone = pickTips([], off.state, new Date('2026-12-03T12:00:00Z'), 25);
+  assert.deepEqual(gone.state.shown, []);
+  assert.deepEqual(gone.notes, ['M1: it has stopped showing up in your games.']);
+  const stuck = pickTips([tip('M1', 5, { value: 0.6 })], start.state, new Date('2027-01-05T10:00:00Z'), 30);
+  assert.deepEqual(ids(stuck.tips), []);
+  assert.ok(stuck.state.hidden.M1);
+  const d = dismiss(start.state, 'M1', new Date('2026-12-01T11:00:00Z'));
+  assert.deepEqual(ids(pickTips([tip('M1', 5), tip('M2', 1)], d, new Date('2026-12-01T12:00:00Z'), 10).tips), ['M2']); // refilled at once
+});
+
+test('review tip points at the first move that matches a shown weakness', () => {
+  const t = tip('M1', 5, { about: 'pieces moved where they can be taken', example: (f) => f.tag === 'hung_moved_piece' });
+  const facts = [{ ply: 10, move: 6, tag: 'other' }, { ply: 44, move: 23, tag: 'hung_moved_piece' }] as Fact[];
+  assert.deepEqual(reviewTip([t], facts), { ply: 44, text: 'Move 23 is the same pattern as your tip about pieces moved where they can be taken.' });
+  assert.equal(reviewTip([], facts), null);
+});
+
+test('openings: deepest named position, and the move the game left the book', () => {
+  const pos = (sans: string[]) => { const g = new Chess(); sans.forEach((m) => g.move(m)); return epd(g.fen()); };
+  const book: Book = new Map([[pos(['e4']), ['B00', "King's Pawn Game"]], [pos(['e4', 'c5']), ['B20', 'Sicilian Defense']], [pos(['e4', 'c5', 'Nf3']), ['B27', 'Sicilian Defense: Something']]]);
+  const g = new Chess(); ['e4', 'c5', 'Nf3', 'a6', 'c3'].forEach((m) => g.move(m));
+  assert.deepEqual(openingOf(g.history({ verbose: true }), book), { eco: 'B27', name: 'Sicilian Defense: Something', family: 'Sicilian Defense', bookEnd: 2 });
+  assert.equal(phaseOf(new Chess('r1bqkbnr/pppppppp/2n5/8/8/5N2/PPPPPPPP/RNBQKB1R w KQkq - 0 13'), 2), 'middlegame');
 });

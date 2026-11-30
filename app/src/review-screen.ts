@@ -44,7 +44,10 @@ export function accuracyOf(r: GameRecord, side: Color, h = movesOf(r)) {
   return accuracy(h.flatMap((m, i) => (m.color === side && l[i] ? [l[i]!.lost] : [])));
 }
 
-export function createReview(scene: Scene, status: (s: string) => void, onPractise: (cardId: string) => void) {
+// extra: the opening's name and the review tip for a game, worked out by main from the book and the current tips.
+type Extra = { opening?: string; tip?: { ply: number; text: string } | null };
+export function createReview(scene: Scene, status: (s: string) => void, onPractise: (cardId: string) => void, extra: (r: GameRecord) => Promise<Extra>) {
+  let more: Extra = {};
   let facts: { r: GameRecord; all: ReturnType<typeof gameFacts> } | null = null; // per-move facts of the game on screen, once analysed
   let r: GameRecord | null = null, h: Move[] = [], ply = 0, waiting = 0, q: Promise<unknown> = Promise.resolve();
   const list = $('moveList'), bar = $('evalBar');
@@ -63,12 +66,22 @@ export function createReview(scene: Scene, status: (s: string) => void, onPracti
         b.onclick = () => go(() => i + 1);
         list.append(b);
       });
+      more = {}; $('rvTip').hidden = true;
       await step(h.length, false);
-      mark(); show();
-      analyse(r, refresh).catch((e) => console.error('analysis', e));
+      mark(); show(); addExtra(r);
+      analyse(r, refresh).then(() => addExtra(r!)).catch((e) => console.error('analysis', e));
     });
   }
-  function close() { r = null; bar.hidden = true; $('rvPractise').hidden = true; scene.hideHint(); scene.setCheck(null); }
+  // At most one tip, pointing at a move in this game (coaching-spec "In the post-game review").
+  async function addExtra(rec: GameRecord) {
+    const x = await extra(rec).catch(() => ({}) as Extra);
+    if (rec !== r) return;
+    more = x; mark();
+    const b = $('rvTip');
+    b.hidden = !x.tip; b.textContent = x.tip?.text ?? '';
+    b.onclick = () => go(() => x.tip!.ply + 1);
+  }
+  function close() { r = null; bar.hidden = true; $('rvPractise').hidden = true; $('rvTip').hidden = true; scene.hideHint(); scene.setCheck(null); }
 
   // Called after each analysed position; redraws only if that game is the one on screen.
   function refresh(rec: GameRecord) { if (rec === r) { mark(); if (!waiting) show(); } }
@@ -105,6 +118,7 @@ export function createReview(scene: Scene, status: (s: string) => void, onPracti
     const acc = (c: Color) => accuracyOf(r!, c, h), [w, bl] = [acc('w'), acc('b')], hd = new Chess(); hd.loadPgn(r!.pgn);
     const head = hd.getHeaders();
     $('rvSummary').textContent = `${new Date(r!.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} · ${r!.result === '*' ? r!.how || 'unfinished' : r!.result}`
+      + (more.opening ? ` · ${more.opening}` : '')
       + (w != null && bl != null ? ` · Accuracy: ${head.White ?? 'White'} ${w}%, ${head.Black ?? 'Black'} ${bl}%` : '');
   }
 

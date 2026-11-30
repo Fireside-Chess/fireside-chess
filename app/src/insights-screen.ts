@@ -1,8 +1,10 @@
 // The Insights screen (PRD "Insights", coaching-spec "Stats"): a ledger of stats over the last 20 games with
-// trends, an accuracy graph and the style line. Tips join in step 3b.
+// trends, an accuracy graph, the style line, and up to three tips with any progress notes.
 import { insights, styleLine, type Filter, type Stats } from './stats.ts';
 import type { GameRecord } from './record.ts';
 import type { Tag } from './facts.ts';
+import type { Book } from './openings.ts';
+import type { Tip } from './tips.ts';
 
 const $ = <E extends HTMLElement>(id: string) => document.getElementById(id) as E;
 const TAGS: Record<Exclude<Tag, 'other'>, string> = {
@@ -40,6 +42,12 @@ function rows(s: Stats, b: Stats | null): [string, string, string?][] {
     out.push(['Time on the first 10 moves', pct(s.time.openingShare)]);
     if (s.time.mistakes) out.push(['Quick mistakes (under 3 s)', `${s.time.fast} of ${s.time.mistakes}`]);
   }
+  for (const o of s.openings.slice(0, 3)) out.push([`${o.family} (${o.colour === 'w' ? 'White' : 'Black'})`, `${pct(o.score)} of ${o.games}`]);
+  if (s.outOfBook != null && s.lossPerMove) out.push(['Win % lost per move after the book', `${num(s.outOfBook)} (usually ${num(s.lossPerMove)})`]);
+  const top = (xs: [string, number][]) => xs[0]?.[0];
+  if (top(s.whiteFirst)) out.push(['First move with White', `${top(s.whiteFirst)}${s.whiteFirst.length > 1 ? ` (${s.whiteFirst.length} tried)` : ''}`]);
+  if (top(s.vsE4)) out.push(['Against 1.e4', top(s.vsE4)!]);
+  if (top(s.vsD4)) out.push(['Against 1.d4', top(s.vsD4)!]);
   out.push(['Castling', s.castleAvg == null ? 'not yet' : `move ${Math.round(s.castleAvg)} on average`]);
   out.push(['Queen out before move 6', pct(s.earlyQueen)]);
   if (s.white.games) out.push(['Score with White', `${pct(s.white.score)} of ${s.white.games}`]);
@@ -69,8 +77,29 @@ function graph(games: { r: GameRecord; accuracy: number | null }[], onReview: (r
   });
 }
 
-export function renderInsights(rs: GameRecord[], filter: Filter, onReview: (r: GameRecord) => void) {
-  const { games, now, before } = insights(rs, filter);
+type Hooks = { review: (r: GameRecord) => void; dismiss: (id: string) => void; practise: () => void };
+// Tips come from every game (the filter only changes the ledger), so they stay put while you browse.
+function renderTips(tips: Tip[], notes: string[], hooks: Hooks) {
+  const box = $('insTips');
+  box.textContent = '';
+  for (const t of tips) {
+    const card = Object.assign(document.createElement('article'), { className: `tip${t.strength ? ' strength' : ''}` });
+    const row = Object.assign(document.createElement('div'), { className: 'row' });
+    const not = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Not now' });
+    not.onclick = () => hooks.dismiss(t.id);
+    row.append(not);
+    if (t.practice) { const p = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Practise this' }); p.onclick = hooks.practise; row.append(p); }
+    card.append(Object.assign(document.createElement('h3'), { textContent: t.title }), Object.assign(document.createElement('p'), { textContent: t.says }),
+      Object.assign(document.createElement('p'), { className: 'act', textContent: t.action }), row);
+    box.append(card);
+  }
+  for (const n of notes) box.append(Object.assign(document.createElement('p'), { className: 'progress', textContent: n }));
+}
+
+export function renderInsights(rs: GameRecord[], filter: Filter, book: Book, coaching: { tips: Tip[]; notes: string[] }, hooks: Hooks) {
+  renderTips(coaching.tips, coaching.notes, hooks);
+  const onReview = hooks.review;
+  const { games, now, before } = insights(rs, filter, book);
   $('insNote').textContent = !games.length ? 'Finish an analysed game to see your stats.'
     : games.length < 5 ? `Play ${5 - games.length} more game${games.length === 4 ? '' : 's'} for your first tips.` : '';
   $('insStyle').textContent = styleLine(now) ?? '';

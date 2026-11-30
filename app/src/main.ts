@@ -11,7 +11,9 @@ import { putGame, getGame, allGames } from './store.ts';
 import { createReview, analyse, accuracyOf, live } from './review-screen.ts';
 import { createPractice } from './practice.ts';
 import { renderInsights } from './insights-screen.ts';
-import { practiceCards, type Filter } from './stats.ts';
+import { practiceCards, insights, summarise, type Filter } from './stats.ts';
+import { loadBook, openingOf } from './openings.ts';
+import { tipsFor, pickTips, dismiss, reviewTip, emptyState, type TipState } from './tips.ts';
 
 const $ = <E extends HTMLElement>(id: string) => document.getElementById(id) as E;
 const other = (c: Color): Color => (c === 'w' ? 'b' : 'w');
@@ -275,7 +277,12 @@ async function copyText(text: string, btn: HTMLElement) {
 $('copyAll').onclick = async () => copyText(JSON.stringify({ ua: navigator.userAgent, results: await allGames(), tokens }, null, 1), $('copyAll'));
 
 // ---- Review: the saved-games list, and leaving the game for the review screen and coming back ----
-const review = createReview(scene, status, (id) => openPractice(id));
+const review = createReview(scene, status, (id) => openPractice(id), async (r) => {
+  const book = await loadBook(), opening = openingOf(movesOf(r), book)?.name;
+  if (r.how === 'abandoned' || r.result === '*') return { opening };
+  const g = summarise(r, book);
+  return { opening, tip: g ? reviewTip((await coaching()).tips, g.mine) : null };
+});
 const practice = createPractice(scene, status, pickPromotion);
 async function showGames() {
   const ol = $('gameList'), games = (await allGames()).filter((g) => g.how || g.result !== '*').sort((a, b) => b.date.localeCompare(a.date));
@@ -315,8 +322,24 @@ async function openPractice(first?: string) {
   practice.open(practiceCards((await allGames()).map(live)), first);
 }
 const insFilter = $<HTMLSelectElement>('insFilter');
+// Tips over every eligible game, picked and kept by the rules in tips.ts; their state lives in localStorage.
+// ponytail: recomputes every game's facts each time; cache per game if Insights gets slow past a few hundred games.
+const TIPS = 'fireside.tips';
+const tipState = (): TipState => ({ ...emptyState(), ...JSON.parse(localStorage.getItem(TIPS) || '{}') });
+async function coaching() {
+  const book = await loadBook(), ins = insights((await allGames()).map(live), 'all', book);
+  const picked = pickTips(tipsFor({ s: ins.now, games: ins.games }), tipState(), new Date(), ins.all.length);
+  localStorage.setItem(TIPS, JSON.stringify(picked.state));
+  return picked;
+}
+async function renderAll() {
+  renderInsights((await allGames()).map(live), insFilter.value as Filter, await loadBook(), await coaching(), {
+    review: openReview, practise: () => openPractice(),
+    dismiss: (id) => { localStorage.setItem(TIPS, JSON.stringify(dismiss(tipState(), id, new Date()))); renderAll(); },
+  });
+}
 async function showInsights() {
-  if (!$('insights').hidden || goAway('insights')) renderInsights((await allGames()).map(live), insFilter.value as Filter, openReview);
+  if (!$('insights').hidden || goAway('insights')) await renderAll();
   catchUp();
 }
 // Finished games not analysed yet (imported, or the tab closed first) are analysed while Insights is open.
@@ -329,7 +352,7 @@ async function catchUp() {
     if ($('insights').hidden) break;
     $('insAnalysing').textContent = `Analysing ${todo.length - k} game${todo.length - k === 1 ? '' : 's'}…`;
     await analyse(r, () => {}).catch((e) => console.error('analysis', e));
-    if (!$('insights').hidden) renderInsights((await allGames()).map(live), insFilter.value as Filter, openReview);
+    if (!$('insights').hidden) await renderAll();
   }
   $('insAnalysing').textContent = '';
   catchingUp = false;

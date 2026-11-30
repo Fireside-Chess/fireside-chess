@@ -2,30 +2,32 @@
 import { accuracy } from './review.ts';
 import { movesOf, type GameRecord } from './record.ts';
 import { gameFacts, type Fact, type Phase, type Tag, type Motif } from './facts.ts';
+import { openingOf, type Book, type Opening } from './openings.ts';
 
 export const WINDOW = 20;
 export type Filter = 'all' | 'bot' | 'pass';
 export type Game = {
   r: GameRecord; mine: Fact[]; theirs: Fact[]; score: number; assisted: boolean; timed: boolean;
-  accuracy: number | null; moves: number;
+  accuracy: number | null; moves: number; opening: Opening | null;
 };
 
 // Analysed, side known, 10 moves or more, finished.
-export function summarise(r: GameRecord): Game | null {
+export function summarise(r: GameRecord, book?: Book): Game | null {
   if (!r.analyse || !r.player || r.how === 'abandoned' || r.result === '*') return null;
-  const h = movesOf(r), facts = h.length >= 20 ? gameFacts(r, h) : null;
+  const h = movesOf(r), opening = book ? openingOf(h, book) : null, facts = h.length >= 20 ? gameFacts(r, h, opening?.bookEnd) : null;
   if (!facts) return null;
   const mine = facts.filter((f) => f.color === r.player), theirs = facts.filter((f) => f.color !== r.player);
   const score = r.result === '1/2-1/2' ? 0.5 : (r.result === '1-0') === (r.player === 'w') ? 1 : 0;
-  return { r, mine, theirs, score, assisted: r.undos + r.hints > 0, timed: !!r.timeControl, accuracy: accuracy(mine.map((f) => f.lost)), moves: Math.ceil(h.length / 2) };
+  return { r, mine, theirs, score, assisted: r.undos + r.hints > 0, timed: !!r.timeControl, accuracy: accuracy(mine.map((f) => f.lost)), moves: Math.ceil(h.length / 2), opening };
 }
 
 // Eligible games, newest first, for one filter.
-export function eligible(rs: GameRecord[], filter: Filter = 'all'): Game[] {
+export function eligible(rs: GameRecord[], filter: Filter = 'all', book?: Book): Game[] {
   return rs.filter((r) => filter === 'all' || r.mode === filter).sort((a, b) => b.date.localeCompare(a.date))
-    .map(summarise).filter((g): g is Game => !!g);
+    .map((r) => summarise(r, book)).filter((g): g is Game => !!g);
 }
 
+const mostCommon = (xs: string[]) => [...xs.reduce((m, x) => m.set(x, (m.get(x) ?? 0) + 1), new Map<string, number>())].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
 const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
 const share = (n: number, d: number) => (d ? n / d : null);
 const castled = (f: Fact) => f.san.startsWith('O-O');
@@ -63,7 +65,29 @@ export function stats(games: Game[]) {
   const byColour = (c: 'w' | 'b') => { const gs = games.filter((g) => g.r.player === c); return { games: gs.length, score: share(gs.reduce((a, g) => a + g.score, 0), gs.length) }; };
   const cpLine = (g: Game) => [...g.mine, ...g.theirs].map((f) => (f.color === g.r.player ? f.cp : -f.cp));
 
+  // Openings: record and opening accuracy per family and colour; how the first 5 moves after the book go.
+  const fams = new Map<string, { family: string; colour: 'w' | 'b'; games: Game[] }>();
+  for (const g of games) if (g.opening) {
+    const k = `${g.opening.family}|${g.r.player}`;
+    if (!fams.has(k)) fams.set(k, { family: g.opening.family, colour: g.r.player!, games: [] });
+    fams.get(k)!.games.push(g);
+  }
+  const openings = [...fams.values()].map(({ family, colour, games: gs }) => ({
+    family, colour, games: gs.length, score: gs.reduce((a, g) => a + g.score, 0) / gs.length,
+    accuracy: accuracy(gs.filter((g) => !g.assisted).flatMap((g) => g.mine.filter((f) => f.phase === 'opening').map((f) => f.lost))),
+    lastLoss: gs.find((g) => g.score === 0)?.r,
+  })).sort((a, b) => b.games - a.games);
+  const afterBook = clean.flatMap((g) => (g.opening ? g.mine.filter((f) => f.move > g.opening!.bookEnd).slice(0, 5).map((f) => f.lost) : []));
+  const firsts = (c: 'w' | 'b', after?: string) => {
+    const n = new Map<string, number>();
+    for (const g of games) if (g.r.player === c) { const all = [...g.mine, ...g.theirs].sort((a, b) => a.ply - b.ply); if (!after || all[0]?.san === after) { const m = c === 'w' ? all[0] : all[1]; if (m) n.set(m.san, (n.get(m.san) ?? 0) + 1); } }
+    return [...n].sort((a, b) => b[1] - a[1]);
+  };
+
   return {
+    openings, outOfBook: avg(afterBook), lossPerMove: avg(moves.map((f) => f.lost)),
+    whiteFirst: firsts('w'), vsE4: firsts('b', 'e4'), vsD4: firsts('b', 'd4'),
+    score: share(games.reduce((a, g) => a + g.score, 0), games.length),
     games: games.length, clean: clean.length,
     accuracy: accuracy(moves.map((f) => f.lost)), phase,
     perGame: { inaccuracy: per('inaccuracy'), mistake: per('mistake'), blunder: per('blunder') },
@@ -72,12 +96,16 @@ export function stats(games: Game[]) {
     leadLost: clean.filter((g) => g.score < 1 && cpLine(g).some((cp) => cp >= 300)).length,
     comebacks: clean.filter((g) => g.score > 0 && cpLine(g).some((cp) => cp <= -300)).length,
     tags, chances: chances.length, found: chances.length - missed.length, missed: missed.length, byMotif,
+    missedCost: missed.reduce((a, f) => a + f.lost, 0), missedGames: clean.filter((g) => g.mine.some((f) => f.chance && !f.found)).length,
     free: moves.filter((f) => f.free).length, taken: moves.filter((f) => f.took).length,
     mates: { missed: clean.reduce((a, g) => a + g.mine.filter((f) => f.tag === 'missed_mate').length, 0) },
     time: {
       games: timed.length, lowMoves: lowMoves.length, lowAccuracy: accuracy(lowMoves.map((f) => f.lost)), normalAccuracy: accuracy(normal.map((f) => f.lost)),
       lowThreshold: timed.length ? Math.max(30, 0.1 * timed[0].r.timeControl!.base) : 30,
       losses: games.filter((g) => g.score === 0 && g.r.how === 'time').length,
+      // lost on time from a position that was not lost (better than -3 for the player)
+      notLost: games.filter((g) => g.score === 0 && g.r.how === 'time' && (g.r.player === 'w' ? 1 : -1) * g.r.analysis!.cp.at(-1)! > -300).length,
+      control: mostCommon(timed.map((g) => `${g.r.timeControl!.base}+${g.r.timeControl!.inc}`)),
       openingShare: share(timed.reduce((a, g) => a + spent(g.mine.filter((f) => f.move <= 10)), 0), timed.reduce((a, g) => a + spent(g.mine), 0)),
       fast: timedMistakes.filter((f) => (f.spent ?? Infinity) < 3000 && (f.left ?? 0) > 120000).length, mistakes: timedMistakes.length,
     },
@@ -94,8 +122,8 @@ export function stats(games: Game[]) {
 }
 
 // The last 20 eligible games and the 20 before, for trends.
-export function insights(rs: GameRecord[], filter: Filter = 'all') {
-  const all = eligible(rs, filter), now = all.slice(0, WINDOW), before = all.slice(WINDOW, 2 * WINDOW);
+export function insights(rs: GameRecord[], filter: Filter = 'all', book?: Book) {
+  const all = eligible(rs, filter, book), now = all.slice(0, WINDOW), before = all.slice(WINDOW, 2 * WINDOW);
   return { all, games: now, now: stats(now), before: before.length >= 5 && all.length >= 10 ? stats(before) : null };
 }
 
