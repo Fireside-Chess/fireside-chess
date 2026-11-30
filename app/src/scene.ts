@@ -430,9 +430,9 @@ export function createScene(host: HTMLElement, opts: SceneOpts) {
   }
   function clearTargets() { shownTargets = []; [...dots, ...rings].forEach((m) => { m.visible = false; }); pool.visible = false; }
 
-  function pickUp(p: Piece, e: PointerEvent, tapSelected = false) {
+  function pickUp(p: Piece, e?: PointerEvent, tapSelected = false) {
     const v = sqVec(p.sq);
-    held = { p, from: p.sq, targets: opts.targets(p.sq), x: v.x, y: 0, z: v.z, vx: 0, vz: 0, tx: v.x, tz: v.z, lift0: performance.now(), down: { x: e.clientX, y: e.clientY }, moved: false, touch: e.pointerType === 'touch', tapSelected };
+    held = { p, from: p.sq, targets: opts.targets(p.sq), x: v.x, y: 0, z: v.z, vx: 0, vz: 0, tx: v.x, tz: v.z, lift0: performance.now(), down: { x: e?.clientX ?? 0, y: e?.clientY ?? 0 }, moved: false, touch: e?.pointerType === 'touch', tapSelected };
     showTargets(p.sq, held.targets);
     opts.onPickup();
   }
@@ -470,6 +470,24 @@ export function createScene(host: HTMLElement, opts: SceneOpts) {
     release(sqName(held.x, held.z));
   });
   el.addEventListener('pointercancel', () => { if (held) release(null); });
+
+  // Keyboard play: a tap on a named square, Escape puts a lifted piece back, and a gilt frame marks the square.
+  function tap(sq: string) {
+    const u = pieces.get(sq);
+    if (selected) {
+      held = selected; selected = null;
+      if (u && u !== held.p && opts.canPick(sq)) { release(null); pickUp(u); selected = held; held = null; } // switch pieces
+      else release(sq);
+      return;
+    }
+    if (u && opts.canPick(sq)) { pickUp(u); selected = held; held = null; }
+  }
+  const cancel = () => { if (selected) { held = selected; selected = null; release(null); } };
+  const frameShape = new T.Shape([new T.Vector2(-0.48, -0.48), new T.Vector2(0.48, -0.48), new T.Vector2(0.48, 0.48), new T.Vector2(-0.48, 0.48)]);
+  frameShape.holes.push(new T.Path([new T.Vector2(-0.42, -0.42), new T.Vector2(-0.42, 0.42), new T.Vector2(0.42, 0.42), new T.Vector2(0.42, -0.42)]));
+  const focusFrame = new T.Mesh(new T.ShapeGeometry(frameShape).rotateX(-PI / 2), new T.MeshBasicMaterial({ color: '#e2bd74', transparent: true, opacity: 0.9, depthTest: false, depthWrite: false }));
+  focusFrame.renderOrder = 6; focusFrame.visible = false; scene.add(focusFrame);
+  function setFocus(s: string | null) { focusFrame.visible = !!s; if (s) { const v = sqVec(s); focusFrame.position.set(v.x, BOARD_Y + 0.014, v.z); } }
 
   function stepHeld(now: number, dt: number) {
     const h = held ?? selected; if (!h) return;
@@ -556,5 +574,5 @@ export function createScene(host: HTMLElement, opts: SceneOpts) {
     return { x: r.left + (p.x + 1) / 2 * r.width, y: r.top + (1 - p.y) / 2 * r.height };
   };
   const ready = Promise.all([setReady, envReady]);
-  return { ready, reset, setSide, turnTo, play, playReturn, undo, lastSlots, showHint, hideHint, setGhost, slotFor, setCheck, tipKing, drawGlow, screenOf, clearSelection: () => { selected = null; clearTargets(); }, pieceAt: (s: string) => pieces.get(s) };
+  return { ready, reset, setSide, turnTo, play, playReturn, undo, lastSlots, showHint, hideHint, setGhost, slotFor, setCheck, tipKing, drawGlow, screenOf, tap, cancel, setFocus, facing: (): Color => (Math.cos(az) >= 0 ? 'w' : 'b'), clearSelection: () => { selected = null; clearTargets(); }, pieceAt: (s: string) => pieces.get(s) };
 }

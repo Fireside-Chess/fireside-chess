@@ -15,10 +15,11 @@ import { renderInsights } from './insights-screen.ts';
 import { practiceCards, insights, summarise, type Filter } from './stats.ts';
 import { loadBook, openingOf } from './openings.ts';
 import { tipsFor, pickTips, dismiss, reviewTip, emptyState, type TipState } from './tips.ts';
+import { moveWords, PIECE } from './words.ts';
 
 const $ = <E extends HTMLElement>(id: string) => document.getElementById(id) as E;
 const other = (c: Color): Color => (c === 'w' ? 'b' : 'w');
-const status = (s: string) => { $('status').textContent = s; }; // the line under the away screens (review, Practice)
+const say = (s: string) => { $('say').textContent = s; }; // read out by screen readers
 // A paper slip: a short note that slides out for a few seconds.
 let slipTimer = 0;
 function slip(s: string, ms = 3000) {
@@ -78,6 +79,37 @@ const scene = createScene($('stage'), {
   },
 });
 
+// ---- Keyboard play: arrows move a gilt frame over the board, Enter or Space picks up and places, Escape puts back.
+// The squares are a grid of named cells for screen readers; up is always away from you.
+const grid = $('boardGrid'), cells = new Map<string, HTMLElement>();
+let focusSq = 'e2';
+for (let r = 8; r >= 1; r--) {
+  const row = document.createElement('div'); row.setAttribute('role', 'row');
+  for (const f of 'abcdefgh') {
+    const c = document.createElement('div'); c.setAttribute('role', 'gridcell'); c.tabIndex = f + r === focusSq ? 0 : -1;
+    c.ariaLabel = f + r; cells.set(f + r, c); row.append(c);
+  }
+  grid.append(row);
+}
+function focusCell(sq: string) {
+  cells.get(focusSq)!.tabIndex = -1; focusSq = sq;
+  const c = cells.get(sq)!, p = scene.pieceAt(sq);
+  c.ariaLabel = `${sq}, ${p ? `${p.color === 'w' ? 'white' : 'black'} ${PIECE[p.type]}` : 'empty'}`;
+  c.tabIndex = 0; c.focus(); scene.setFocus(sq);
+}
+grid.addEventListener('keydown', (e) => {
+  const d = scene.facing() === 'w' ? 1 : -1, f = focusSq.charCodeAt(0) - 97, r = +focusSq[1] - 1;
+  const step = ({ ArrowUp: [0, d], ArrowDown: [0, -d], ArrowRight: [d, 0], ArrowLeft: [-d, 0] } as Record<string, number[]>)[e.key];
+  if (step) {
+    e.preventDefault();
+    const nf = f + step[0], nr = r + step[1];
+    if (nf >= 0 && nf < 8 && nr >= 0 && nr < 8) focusCell('abcdefgh'[nf] + (nr + 1));
+  } else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); scene.tap(focusSq); }
+  else if (e.key === 'Escape') scene.cancel();
+});
+grid.addEventListener('focusin', () => focusCell(focusSq));
+grid.addEventListener('focusout', (e) => { if (!grid.contains(e.relatedTarget as Node)) scene.setFocus(null); });
+
 const autoQueen = $<HTMLInputElement>('autoQueen');
 autoQueen.checked = localStorage.getItem('fireside.autoQueen') === '1';
 autoQueen.onchange = () => localStorage.setItem('fireside.autoQueen', autoQueen.checked ? '1' : '0');
@@ -110,7 +142,7 @@ async function commit(m: Move, how: { drag?: { x: number; y: number; z: number }
     slot: m.captured ? scene.slotFor(m.color, m.captured) : undefined,
     pawnSlot: m.promotion ? scene.slotFor(other(m.color), 'p') : undefined,
   });
-  playCues(plan.cues);
+  playCues(plan.cues); say(moveWords(m));
   if (chess.inCheck()) { const k = kingSq(chess.turn()); setTimeout(() => id === epoch && scene.setCheck(k), plan.contact); }
   await scene.play(plan, m);
   if (id !== epoch) return;
@@ -142,9 +174,10 @@ async function botTurn() {
 }
 
 // ---- Pass and play: the camera walks round to the player to move (motion-spec "Two-player turning camera") ----
-const camSel = $<HTMLSelectElement>('camMode');
+const settingsForm = $<HTMLFormElement>('settingsForm');
+const camSel = settingsForm.elements.namedItem('cam') as RadioNodeList;
 camSel.value = localStorage.getItem('fireside.camMode') ?? 'turn';
-camSel.onchange = () => localStorage.setItem('fireside.camMode', camSel.value);
+$('camRow').addEventListener('change', () => localStorage.setItem('fireside.camMode', camSel.value));
 const players = [$('pTop'), $('pBottom')];
 async function passTurn() {
   const next = chess.turn(), id = epoch;
@@ -241,7 +274,7 @@ function endGame(reason?: 'resignation' | 'time', loser?: Color) {
     result = { title: 'Draw', sub: DRAWS[o.how] };
     scene.drawGlow([kingSq('w'), kingSq('b')]); play('draw');
   }
-  renderRails(); slip(`${result.title}: ${result.sub}`);
+  renderRails(); slip(`${result.title}: ${result.sub}`); say(`${result.title}. ${result.sub}.`);
   if (o.how === 'time' && o.loser) clockOf(o.loser).classList.add('flag');
   if (rec) {
     chess.setHeader('Result', o.result); Object.assign(rec, { result: o.result, how: o.how, ended: new Date().toISOString() }); save();
@@ -288,25 +321,27 @@ async function copyText(text: string, btn: HTMLElement) {
 $('copyAll').onclick = async () => copyText(JSON.stringify({ ua: navigator.userAgent, results: await allGames(), tokens }, null, 1), $('copyAll'));
 
 // ---- Review: the saved-games list, and leaving the game for the review screen and coming back ----
-const review = createReview(scene, status, (id) => openPractice(id), async (r) => {
+const review = createReview(scene, (id) => openPractice(id), async (r) => {
   const book = await loadBook(), opening = openingOf(movesOf(r), book)?.name;
   if (r.how === 'abandoned' || r.result === '*') return { opening };
   const g = summarise(r, book);
   return { opening, tip: g ? reviewTip((await coaching()).tips, g.mine) : null };
 });
-const practice = createPractice(scene, status, pickPromotion);
+const practice = createPractice(scene, pickPromotion);
 async function showGames() {
   const ol = $('gameList'), games = (await allGames()).filter((g) => g.how || g.result !== '*').sort((a, b) => b.date.localeCompare(a.date));
   ol.textContent = '';
-  if (!games.length) ol.append(Object.assign(document.createElement('li'), { textContent: 'No finished games yet.' }));
+  if (!games.length) ol.append(Object.assign(document.createElement('li'), { textContent: 'No finished games yet.', className: 'empty' }));
+  // Ledger rows: date, opponent, result, accuracy.
   for (const saved of games) {
     const g = live(saved), acc = g.player ? accuracyOf(g, g.player) : null;
-    const res = g.how === 'abandoned' ? 'Left unfinished' : g.result === '1/2-1/2' ? 'Draw'
-      : !g.player ? (g.result === '1-0' ? 'White won' : 'Black won') : (g.result === '1-0') === (g.player === 'w') ? 'Won' : 'Lost';
-    const b = Object.assign(document.createElement('button'), { type: 'button', textContent: [
-      new Date(g.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }),
-      g.mode === 'bot' ? `Bot ${g.level} · ${g.bot}` : 'Pass and play', res, acc != null ? `${acc}%` : '',
-    ].filter(Boolean).join(' · ') });
+    const res = g.how === 'abandoned' ? 'unfinished' : g.result === '1/2-1/2' ? 'draw'
+      : !g.player ? (g.result === '1-0' ? 'white won' : 'black won') : (g.result === '1-0') === (g.player === 'w') ? 'won' : 'lost';
+    const cells = [new Date(g.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }),
+      g.mode === 'bot' ? g.bot ?? 'the bot' : 'a friend', res, acc != null ? `${acc}%` : '–'];
+    const b = Object.assign(document.createElement('button'), { type: 'button', className: res === 'won' ? 'won' : res === 'lost' ? 'lost' : '' });
+    b.append(...cells.map((t) => Object.assign(document.createElement('span'), { textContent: t })));
+    b.ariaLabel = `${cells[0]}, against ${cells[1]}, ${res}${acc != null ? `, accuracy ${acc}%` : ''}`;
     b.onclick = () => { $<HTMLDialogElement>('games').close(); openReview(g); };
     const li = document.createElement('li'); li.append(b); ol.append(li);
   }
@@ -316,10 +351,20 @@ async function showGames() {
 // back (resume) puts it back exactly as it was.
 const PANELS = ['review', 'insights', 'practice'] as const;
 type Screen = 'home' | 'play' | (typeof PANELS)[number];
+let screen: Screen = 'home', cameFrom: Screen = 'home', reviewed: GameRecord | null = null;
 function setScreen(s: Screen) {
-  document.body.className = s === 'home' || s === 'play' ? s : 'away';
+  if (s !== screen) cameFrom = screen;
+  screen = s;
+  document.body.className = s === 'home' || s === 'play' ? s : `away ${s}`;
   PANELS.forEach((p) => { $(p).hidden = p !== s; });
+  $('boardGrid').hidden = s !== 'play' && s !== 'practice'; // the board takes moves only in a game and in Practice
   toggleSheet(false);
+}
+// Back from an away screen goes where you came from: Insights, the review you were reading, or Home.
+function back() {
+  if (screen === 'practice' && cameFrom === 'review' && reviewed) return openReview(reviewed);
+  if (screen !== 'insights' && cameFrom === 'insights') return showInsights();
+  goAway('home');
 }
 function goAway(panel: Exclude<Screen, 'play'>) {
   if (busy || turning) return false; // let a move or the camera walk finish, so the game is saved as it stands
@@ -331,12 +376,13 @@ function goAway(panel: Exclude<Screen, 'play'>) {
 }
 function toPlay() { review.close(); practice.close(); away = false; setScreen('play'); }
 const inProgress = () => !!rec && !over && !rec.how && chess.history().length > 0;
-function openReview(r: GameRecord) { if (goAway('review')) review.open(r); }
+function openReview(r: GameRecord) { if (goAway('review')) { reviewed = r; review.open(r); } }
 async function openPractice(first?: string) {
   if (!goAway('practice')) return;
   practice.open(practiceCards((await allGames()).map(live)), first);
 }
-const insFilter = $<HTMLSelectElement>('insFilter');
+inkRow($('insFilter'));
+const insFilter = () => document.querySelector<HTMLInputElement>('input[name=insFilter]:checked')!.value as Filter;
 // Tips over every eligible game, picked and kept by the rules in tips.ts; their state lives in localStorage.
 // ponytail: recomputes every game's facts each time; cache per game if Insights gets slow past a few hundred games.
 const TIPS = 'fireside.tips';
@@ -348,7 +394,7 @@ async function coaching() {
   return picked;
 }
 async function renderAll() {
-  renderInsights((await allGames()).map(live), insFilter.value as Filter, await loadBook(), await coaching(), {
+  renderInsights((await allGames()).map(live), insFilter(), await loadBook(), await coaching(), {
     review: openReview, practise: () => openPractice(),
     dismiss: (id) => { localStorage.setItem(TIPS, JSON.stringify(dismiss(tipState(), id, new Date()))); renderAll(); },
   });
@@ -372,11 +418,11 @@ async function catchUp() {
   $('insAnalysing').textContent = '';
   catchingUp = false;
 }
-insFilter.onchange = showInsights;
-$('gamesBtn').onclick = $('rvGames').onclick = $('insGames').onclick = showGames;
-$('insightsBtn').onclick = $('rvInsights').onclick = $('pqInsights').onclick = showInsights;
+$('insFilter').addEventListener('change', showInsights);
+$('gamesBtn').onclick = showGames;
+$('insightsBtn').onclick = showInsights;
 $('insPractice').onclick = () => openPractice();
-document.querySelectorAll<HTMLElement>('.backHome').forEach((b) => { b.onclick = () => goAway('home'); });
+for (const id of ['rvBack', 'insBack', 'pqBack']) $(id).onclick = back;
 
 // ---- Backup: export and import every game as one JSON file ----
 $('export').onclick = async () => {
@@ -505,14 +551,33 @@ function toggleSheet(open = !$('sheet').classList.contains('open')) {
 $('strip').onclick = () => toggleSheet();
 $('sheet').onclick = () => toggleSheet(false);
 
-// Sound on or off, kept between visits.
-const soundBtn = $('soundBtn');
+// Sound on or off (the rail button and the settings lever), kept between visits.
+const soundBtn = $('soundBtn'), soundOn = $<HTMLInputElement>('soundOn');
 function setSound(on: boolean) {
-  audio.muted = !on; soundBtn.setAttribute('aria-pressed', String(on)); soundBtn.classList.toggle('off', !on);
+  audio.muted = !on; soundBtn.setAttribute('aria-pressed', String(on)); soundBtn.classList.toggle('off', !on); soundOn.checked = on;
   localStorage.setItem('fireside.muted', on ? '0' : '1');
 }
 setSound(localStorage.getItem('fireside.muted') !== '1');
 soundBtn.onclick = () => setSound(audio.muted);
+soundOn.onchange = () => setSound(soundOn.checked);
+
+// Volume: a brass knob engraved 0 to 10, 0 at seven o'clock and 10 at five. The range input inside is the real
+// control (arrow keys, screen readers); dragging round the knob sets it too, a soft tick at each step.
+const vol = $<HTMLInputElement>('volume'), knob = $('volKnob');
+function setVolume(v: number, tick = false) {
+  if (tick && String(v) !== vol.value) play('tap', 0, 0.3);
+  vol.value = String(v); audio.volume = v / 10; knob.style.setProperty('--turn', `${-150 + v * 30}deg`);
+  $('volWord').textContent = v ? `${v} of 10` : 'silent';
+  localStorage.setItem('fireside.volume', String(v));
+}
+setVolume(+(localStorage.getItem('fireside.volume') ?? 9));
+vol.oninput = () => setVolume(+vol.value);
+function turnKnob(e: PointerEvent) {
+  const r = knob.getBoundingClientRect(), deg = Math.atan2(e.clientX - r.left - r.width / 2, r.top + r.height / 2 - e.clientY) * 180 / Math.PI;
+  setVolume(Math.round(Math.max(-150, Math.min(150, deg)) / 30) + 5, true);
+}
+knob.addEventListener('pointerdown', (e) => { knob.setPointerCapture(e.pointerId); vol.focus(); turnKnob(e); });
+knob.addEventListener('pointermove', (e) => { if (knob.hasPointerCapture(e.pointerId)) turnKnob(e); });
 $('backHome').onclick = () => goAway('home');
 
 function startRecord() {
@@ -606,11 +671,18 @@ async function migrate() {
   localStorage.removeItem('fireside.results');
 }
 
-// ---- Motion tuning (in Settings): one slider per motion token ----
-const speedSel = $<HTMLSelectElement>('speed');
-Object.entries(SPEEDS).forEach(([n, v]) => speedSel.add(new Option(n, String(v))));
-speedSel.value = String(tokens.speed);
-speedSel.onchange = () => { tokens.speed = +speedSel.value; saveTokens(); };
+// ---- Settings: camera and pace as ink rows; the motion sliders only with ?tune in the address ----
+for (const [n, v] of Object.entries(SPEEDS)) {
+  const lab = document.createElement('label');
+  lab.append(Object.assign(document.createElement('input'), { type: 'radio', name: 'pace', value: String(v) }), Object.assign(document.createElement('span'), { textContent: n.toLowerCase() }));
+  $('paceRow').append(lab);
+}
+const pace = settingsForm.elements.namedItem('pace') as RadioNodeList;
+pace.value = String(tokens.speed);
+$('paceRow').addEventListener('change', () => { tokens.speed = +pace.value; saveTokens(); });
+const paceInk = inkRow($('paceRow'));
+inkRow($('camRow'));
+$('tune').hidden = !new URLSearchParams(location.search).has('tune');
 function buildSliders() {
   const box = $('sliders'); box.textContent = '';
   for (const k of Object.keys(SPEC) as (keyof typeof SPEC)[]) {
@@ -624,7 +696,7 @@ function buildSliders() {
   }
 }
 buildSliders();
-$('tokReset').onclick = () => { Object.assign(tokens, SPEC); saveTokens(); speedSel.value = '1'; buildSliders(); };
+$('tokReset').onclick = () => { Object.assign(tokens, SPEC); saveTokens(); pace.value = '1'; paceInk.redraw(); buildSliders(); };
 $('tokCopy').onclick = () => copyText(JSON.stringify(tokens), $('tokCopy'));
 
 // ---- Start: back into the unfinished game if there is one ----

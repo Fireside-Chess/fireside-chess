@@ -29,6 +29,9 @@
   --wax-hi: #c0473a; --wax: #9b2a1e; --wax-lo: #5e140c;
   --window-cool: rgba(150, 175, 235, .10); --fire-warm: rgba(255, 120, 40, .14);
   --night: #120a06;
+  /* Move quality on card stock (shape marks go with them): best, good, inaccuracy, mistake; blunder is --ink-red */
+  --q-best: #2f5a36; --q-good: #3d5a7a; --q-inacc: #7a5c22; --q-mistake: #96471f;
+  --pencil: #6d6a64; --index-rule: rgba(60, 90, 130, .2);
   /* Amber glass over leather (Kit sheet): a warm tint, a brass hairline, a soft glow from below */
   --glass-fill: linear-gradient(180deg, rgba(255, 231, 190, .15), rgba(255, 214, 150, .05));
   --glass-edge: inset 0 1px 0 rgba(255, 244, 222, .4), inset 0 0 0 1px rgba(226, 189, 116, .45), inset 0 -12px 18px -14px rgba(255, 196, 120, .4), 0 12px 26px -12px rgba(0, 0, 0, .75);

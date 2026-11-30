@@ -356,6 +356,29 @@ Shortcuts:
 - A whole game played by keyboard alone.
 - Contrast pairs as in the kit, and no console errors.
 
+Built 30 Nov. `npm test` (46 checks, including new ones for the plain-word moves and the move card's "why" sentence) and the build pass.
+
+Checked in the browser at 390 × 844, 768 × 1024 and 1456 × 715:
+- Review: gauges, ribbon tabs, the ink graph with blunders ringed, counts, the move card with its winning chances, the "why" sentence and the better move, and the brass eval rule. On desktop it sits in the side panel.
+- Insights: the filter row, the accuracy gauge and trend, tips as margin notes, phase bars, the style scale, openings and the ledger.
+- Practice: the index card, and a solve stamped "solved".
+- Saved games as ledger rows, and Settings: levers, the volume knob, camera and pace as ink rows. The motion sliders show only with `?tune`.
+- Keyboard play in a bot game, a pass-and-play game and Practice. Every move, the bot's included, is read out ("black knight to c6"). No console errors.
+
+Also:
+- Back on an away screen returns to where you came from: Insights, or the review you left for Practice.
+- Move speed (relaxed, standard, brisk, instant) became a "pace" ink row in Settings, since motion-spec makes it a player setting.
+- When the current move has nothing to say, its review tip shows in the move card.
+
+Shortcuts:
+- The eval rule is horizontal on desktop too, under the panel's pages, not vertical beside the board.
+- Practice cards show no small 2D diagram, because the 3D board above them already shows the position.
+- There is one volume knob (master), not three.
+- The mockup's "export this game" button on Review was left out; the export in Settings covers it.
+- Tapping the ink graph is pointer-only. The moves page gives keyboard and screen reader access to the same moves.
+- Ledger rows have a dotted rule, not a dotted leader.
+- The full keyboard game was checked move by move through the board grid, not over a whole game.
+
 **Left for step 5 (phone polish):**
 - The brass click, paper and nib sounds, and the room sounds.
 - Haptics.

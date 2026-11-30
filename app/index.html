@@ -114,61 +114,123 @@
     </footer>
   </section>
 
-  <p id="status" role="status" aria-live="polite"></p>
   <p id="slip" class="paper" role="status" aria-live="polite"></p>
+  <p id="say" class="sr" aria-live="polite"></p>
+  <!-- Keyboard and screen reader play: 64 named squares; a gilt frame on the 3D board follows the focus. -->
+  <div id="boardGrid" class="sr" role="grid" aria-label="Board"></div>
 
-  <section id="review" hidden aria-label="Game review">
-    <p id="rvSummary"></p>
-    <button id="rvTip" class="tipLink" hidden></button>
-    <div id="moveList"></div>
-    <div class="row">
-      <button id="rvStart" aria-label="Start of the game">|&lsaquo;</button><button id="rvPrev" aria-label="Back one move">&lsaquo;</button><button id="rvNext" aria-label="Forward one move">&rsaquo;</button><button id="rvEnd" aria-label="End of the game">&rsaquo;|</button>
-      <button id="rvPractise" hidden>Practise this</button><button id="rvGames">Games</button><button id="rvInsights">Insights</button><button class="backHome">Back</button>
+  <!-- Review: the post-mortem. Gauges and the ribbon pages above the board, the move card below. -->
+  <section id="review" class="away" hidden aria-labelledby="rvTitle">
+    <div class="awayTop leather">
+      <header class="awayBar">
+        <button class="glass round" id="rvBack" type="button" aria-label="Back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M15 4l-8 8 8 8"/></svg></button>
+        <hgroup><h2 id="rvTitle">The post-mortem</h2><p id="rvSub"></p></hgroup>
+      </header>
+      <div class="gauges"><div id="rvGaugeMe"></div><span>accuracy</span><div id="rvGaugeThem"></div></div>
+      <div class="ribbons" role="tablist" aria-label="Review pages">
+        <button role="tab" id="tabSummary" type="button" aria-selected="true" aria-controls="rvSummary">summary</button>
+        <button role="tab" id="tabMoves" type="button" aria-selected="false" aria-controls="rvMoves" tabindex="-1">moves</button>
+      </div>
+      <div class="paper rvPage" id="rvSummary" role="tabpanel" aria-labelledby="tabSummary">
+        <svg id="rvGraph" viewBox="0 0 356 64" preserveAspectRatio="none" role="img"></svg>
+        <div class="counts" id="rvCounts"></div>
+      </div>
+      <div class="paper rvPage" id="rvMoves" role="tabpanel" aria-labelledby="tabMoves" hidden><ol id="moveList"></ol></div>
+    </div>
+    <div class="awayBottom leather">
+      <div id="evalBar" class="evalRule" aria-hidden="true"><span class="eq">=</span><span id="evalMark"><span id="evalText"></span></span></div>
+      <article class="paper moveCard" aria-live="polite">
+        <p class="mvHead"><b id="mvSan"></b><span id="mvLabel"></span><span id="mvChance"></span></p>
+        <p id="mvWhy"></p>
+        <button id="rvTip" class="tipLink" type="button" hidden></button>
+        <div class="row" id="mvActs"><button class="brass" id="rvBest" type="button" hidden>show best move</button><button class="ghost" id="rvPractise" type="button" hidden>practise this</button></div>
+      </article>
+      <nav class="rvNav" aria-label="Moves">
+        <button class="glass" id="rvStart" type="button" aria-label="Start of the game">|&lsaquo;</button><button class="glass" id="rvPrev" type="button" aria-label="Back one move">&lsaquo;</button><button class="glass" id="rvNext" type="button" aria-label="Forward one move">&rsaquo;</button><button class="glass" id="rvEnd" type="button" aria-label="End of the game">&rsaquo;|</button>
+      </nav>
     </div>
   </section>
-  <section id="insights" class="sheet" hidden aria-labelledby="insTitle">
-    <div class="sheetHead">
-      <h2 id="insTitle">Insights</h2>
-      <label>Show <select id="insFilter"><option value="all">All games</option><option value="bot">Bot games</option><option value="pass">Friend games</option></select></label>
+
+  <!-- Insights: the ledger sheet. -->
+  <section id="insights" class="away leather" hidden aria-labelledby="insTitle">
+    <header class="awayBar">
+      <button class="glass round" id="insBack" type="button" aria-label="Back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M15 4l-8 8 8 8"/></svg></button>
+      <hgroup><h2 id="insTitle">Your ledger</h2><p id="insSub"></p></hgroup>
+    </header>
+    <div class="insBody">
+      <article class="paper card">
+        <div class="inkRow" id="insFilter" role="radiogroup" aria-label="Show" data-mark="line">
+          <label><input type="radio" name="insFilter" value="all" checked><span>all games</span></label>
+          <label><input type="radio" name="insFilter" value="bot"><span>bot</span></label>
+          <label><input type="radio" name="insFilter" value="pass"><span>friends</span></label>
+        </div>
+        <div class="accRow"><div id="insGauge"></div><div class="trend"><p class="kicker">the trend</p><p id="insTrend"></p><svg id="insGraph" viewBox="0 0 212 70" role="group" aria-label="Accuracy per game, oldest to newest" hidden></svg></div></div>
+        <p id="insNote" class="note"></p>
+        <p id="insAnalysing" class="note" role="status"></p>
+      </article>
+      <h3 class="shelf" id="insNotesHead">This week’s notes <i>three at most</i></h3>
+      <div id="insTips"></div>
+      <h3 class="shelf" id="insDetailHead">The detail</h3>
+      <article class="paper card" id="insPhase"><p class="kicker">accuracy by phase</p><div id="insPhases"></div></article>
+      <article class="paper card" id="insClock"><p class="kicker">under the clock</p><div class="gaugePair" id="insClockGauges"></div><p id="insClockNote"></p></article>
+      <article class="paper card" id="insStyleCard"><p class="kicker">your style</p><div class="scale"><span>Solid</span><span>Attacking</span></div><div class="rule" id="insScale"><span class="pin"></span></div><p id="insStyle"></p></article>
+      <article class="paper card" id="insOpenings"><p class="kicker">openings</p><table class="openings"><thead><tr><th scope="col">opening</th><th scope="col">games</th><th scope="col">won</th></tr></thead><tbody id="insOpeningRows"></tbody></table></article>
+      <article class="paper card" id="insLedgerCard"><p class="kicker">the ledger</p><table class="ledger"><tbody id="insLedger"></tbody></table></article>
+      <button class="brass cta" id="insPractice" type="button">practice cards</button>
     </div>
-    <p id="insNote" class="note"></p>
-    <p id="insAnalysing" class="note" role="status"></p>
-    <div id="insTips"></div>
-    <p id="insStyle" class="style"></p>
-    <svg id="insGraph" viewBox="0 0 300 90" role="group" aria-label="Accuracy per game, oldest to newest" hidden></svg>
-    <table class="ledger"><tbody id="insLedger"></tbody></table>
-    <div class="row"><button id="insPractice">Practice</button><button id="insGames">Games</button><button class="backHome">Back</button></div>
   </section>
 
-  <section id="practice" hidden aria-label="Practice">
-    <p id="pqCount" class="note"></p>
-    <h2 id="pqTitle"></h2>
-    <p id="pqFrom"></p>
-    <p id="pqResult" role="status" aria-live="polite"></p>
-    <div class="row"><button id="pqShow">Show answer</button><button id="pqNext">Next</button><button id="pqInsights">Insights</button><button class="backHome">Back</button></div>
+  <!-- Practice: an index card from the box, the position on the board above it. -->
+  <section id="practice" class="away" hidden aria-labelledby="pqHead">
+    <div class="awayTop leather">
+      <header class="awayBar">
+        <button class="glass round" id="pqBack" type="button" aria-label="Back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M15 4l-8 8 8 8"/></svg></button>
+        <hgroup><h2 id="pqHead">Practice</h2><p id="pqCount"></p></hgroup>
+      </header>
+    </div>
+    <div class="awayBottom leather">
+      <article class="paper indexCard">
+        <p class="cardHead"><span id="pqNum"></span><span id="pqBefore"></span></p>
+        <h3 id="pqTitle"></h3>
+        <p id="pqFrom"></p>
+        <p id="pqResult" role="status" aria-live="polite"></p>
+        <span class="stamp" id="pqStamp" aria-hidden="true" hidden>solved</span>
+        <div class="row"><button class="ghost" id="pqShow" type="button">show answer</button><button class="brass" id="pqNext" type="button">next card</button></div>
+      </article>
+    </div>
   </section>
-
-  <div id="evalBar" hidden aria-hidden="true"><div id="evalTrack"><div id="evalFill"></div></div><span id="evalText"></span></div>
 
   <!-- Letters: every dialog is a card laid on the desk. -->
-  <dialog id="games" class="letter" aria-labelledby="gamesTitle">
+  <dialog id="games" class="letter wide" aria-labelledby="gamesTitle">
     <form method="dialog">
       <h2 id="gamesTitle">Saved games</h2>
+      <div class="ledgerHead" aria-hidden="true"><span>date</span><span>opponent</span><span>result</span><span>acc.</span></div>
       <ol id="gameList"></ol>
       <div class="row"><button class="ghost" value="">close</button></div>
     </form>
   </dialog>
 
   <dialog id="settings" class="letter" aria-labelledby="settingsTitle">
-    <form method="dialog">
+    <form method="dialog" id="settingsForm">
       <h2 id="settingsTitle">Settings</h2>
-      <label class="check"><input type="checkbox" id="autoQueen"> Always promote to a queen</label>
-      <label>Pass-and-play camera <select id="camMode"><option value="turn">Turn camera</option><option value="fast">Fast turn</option><option value="fixed">Fixed view</option></select></label>
-      <label>Move speed <select id="speed"></select></label>
+      <div class="levers"><label class="lever"><input type="checkbox" role="switch" id="soundOn"><span class="plate" aria-hidden="true"><span class="arm"></span></span><span class="word">sound</span></label><label class="lever"><input type="checkbox" role="switch" id="autoQueen"><span class="plate" aria-hidden="true"><span class="arm"></span></span><span class="word">always a queen</span></label></div>
+      <div class="knobRow">
+        <div class="knob" id="volKnob"><svg class="dialRing" viewBox="0 0 80 80" aria-hidden="true"><path d="M22.0 71.2L24.5 66.8"/><path d="M8.8 58.0L11.4 56.5"/><path d="M4.0 40.0L7.0 40.0"/><path d="M8.8 22.0L11.4 23.5"/><path d="M22.0 8.8L23.5 11.4"/><path d="M40.0 4.0L40.0 9.0"/><path d="M58.0 8.8L56.5 11.4"/><path d="M71.2 22.0L68.6 23.5"/><path d="M76.0 40.0L73.0 40.0"/><path d="M71.2 58.0L68.6 56.5"/><path d="M58.0 71.2L55.5 66.8"/><text x="15" y="74">0</text><text x="59" y="74">10</text></svg><span class="cap" aria-hidden="true"></span><input type="range" id="volume" min="0" max="10" step="1" aria-label="Volume"></div>
+        <p><b>volume</b><span id="volWord"></span></p>
+      </div>
+      <div class="inkRow" id="camRow" role="radiogroup" aria-label="Pass-and-play camera" data-mark="line">
+        <span class="rowLabel" aria-hidden="true">camera</span>
+        <label><input type="radio" name="cam" value="turn"><span>turn</span></label>
+        <label><input type="radio" name="cam" value="fast"><span>fast turn</span></label>
+        <label><input type="radio" name="cam" value="fixed"><span>fixed</span></label>
+      </div>
+      <div class="inkRow" id="paceRow" role="radiogroup" aria-label="Move speed" data-mark="line">
+        <span class="rowLabel" aria-hidden="true">pace</span>
+      </div>
       <h3>Saved games</h3>
-      <div class="row"><button class="ghost" type="button" id="export">export games</button><label class="file ghost">import<input type="file" id="importFile" accept=".json,application/json"></label></div>
+      <div class="row"><button class="brass" type="button" id="export">export</button><label class="file brass">import<input type="file" id="importFile" accept=".json,application/json"></label></div>
       <p class="hint" id="dataMsg" role="status"></p>
-      <details><summary>Motion tuning</summary>
+      <details id="tune" hidden><summary>Motion tuning</summary>
         <div id="sliders"></div>
         <div class="row"><button class="ghost" type="button" id="tokReset">reset to spec</button><button class="ghost" type="button" id="tokCopy">copy values</button></div>
       </details>

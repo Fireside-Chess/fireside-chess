@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- The Kit page (dev only: npm run dev, then /kit.html). Every 4a component in every state, for a side-by-side check
+<!-- The Kit page (dev only: npm run dev, then /kit.html). Every 4a and 4b component in every state, for a side-by-side check
      with the mockup Kit sheet. Uses the app's own tokens and styles; the build leaves it out. -->
 <html lang="en">
 <head>
@@ -81,9 +81,28 @@
     <figure><div class="letterDemo"><span class="seal">1–0</span><h2>You win</h2><p style="margin-top: 8px">Checkmate · Club player bot · 34 moves</p>
       <div class="row" style="margin-top: 12px"><button class="brass" style="flex: 1">review</button><button class="ghost" style="flex: 1">save and close</button></div></div><figcaption>letter with wax seal</figcaption></figure>
   </div>
+  <h2>desk objects (4b)</h2>
+  <div class="shelf">
+    <figure><div class="letterDemo"><div class="levers">
+      <label class="lever"><input type="checkbox" role="switch" checked><span class="plate" aria-hidden="true"><span class="arm"></span></span><span class="word">on</span></label>
+      <label class="lever"><input type="checkbox" role="switch"><span class="plate" aria-hidden="true"><span class="arm"></span></span><span class="word">off</span></label></div>
+      <div class="knobRow"><div class="knob" style="--turn: 60deg"><svg class="dialRing" viewBox="0 0 80 80" aria-hidden="true"><path d="M22.0 71.2L24.5 66.8"/><path d="M8.8 58.0L11.4 56.5"/><path d="M4.0 40.0L7.0 40.0"/><path d="M8.8 22.0L11.4 23.5"/><path d="M22.0 8.8L23.5 11.4"/><path d="M40.0 4.0L40.0 9.0"/><path d="M58.0 8.8L56.5 11.4"/><path d="M71.2 22.0L68.6 23.5"/><path d="M76.0 40.0L73.0 40.0"/><path d="M71.2 58.0L68.6 56.5"/><path d="M58.0 71.2L55.5 66.8"/><text x="15" y="74">0</text><text x="59" y="74">10</text></svg><span class="cap" aria-hidden="true"></span><input type="range" min="0" max="10" value="7" aria-label="Volume"></div><p><b>volume</b><span id="volWord">7 of 10</span></p></div>
+    </div><figcaption>lever switches, volume knob</figcaption></figure>
+    <figure><div style="display: flex; gap: 14px"><div id="g1"></div><div id="g2"></div><div id="g3"></div></div><figcaption>enamel gauges: 81%, 58% alarm, not known</figcaption></figure>
+    <figure><div class="ribbons" style="margin: 0"><button role="tab" aria-selected="true">summary</button><button role="tab" aria-selected="false">moves</button></div><figcaption>ribbon tabs</figcaption></figure>
+    <figure class="w390"><div id="evalBar" class="evalRule" style="--at: 70%; width: 358px"><span class="eq">=</span><span id="evalMark"><span>+1.2</span></span></div><figcaption>evaluation rule</figcaption></figure>
+  </div>
+  <div class="shelf" style="margin-top: 24px">
+    <figure class="w390"><article class="paper card note" style="width: 358px"><p class="kicker">to work on</p><h3>Pieces left undefended</h3><p>You lost material in 6 of your last 10 games by moving a piece that was guarding another one.</p><p class="act"><i>Try this: </i>before each move, check what the moving piece stops guarding.</p><div class="row"><button class="brass">practise this</button><button class="ghost">not now</button></div></article><figcaption>margin-note tip</figcaption></figure>
+    <figure class="w390"><article class="paper indexCard" style="width: 358px; height: 210px"><p class="cardHead"><span>card 3 of 12</span><span id="pqBefore">solved before</span></p><h3 id="pqTitle">White to move. Find the best move.</h3><p id="pqFrom">From your game of 12 Nov, where you played Qd2 (blunder).</p><p id="pqResult" class="solved">Solved.</p><span class="stamp">solved</span></article><figcaption>practice card, solved</figcaption></figure>
+    <figure class="w390"><article class="paper card" style="width: 358px"><p class="kicker">the ledger</p><table class="ledger"><tbody><tr><th scope="row">Accuracy</th><td>79</td><td class="trend">↑</td></tr><tr><th scope="row">Blunders per game</th><td>0.8</td><td class="trend">↓</td></tr></tbody></table>
+      <div class="bar" style="--v: 64%; margin-top: 10px"><span>Endgame</span><span class="track"><span class="fill"></span><span class="slider"></span></span><b>64%</b></div></article><figcaption>ledger rows, phase bar</figcaption></figure>
+  </div>
   <div id="room" aria-hidden="true"></div>
   <script type="module">
     import { inkRow, mark } from './src/ink.ts';
+    import { gauge } from './src/insights-screen.ts';
+    gauge(document.getElementById('g1'), 81, 'time to spare'); gauge(document.getElementById('g2'), 58, 'under 30 s', true); gauge(document.getElementById('g3'), null, 'the bot');
     document.querySelectorAll('.inkRow').forEach(inkRow);
     mark(document.querySelector('#stripMoves .latest'), 'line', false);
   </script>

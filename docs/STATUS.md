@@ -40,8 +40,10 @@ Planning and design are done. The feel prototype is built in [`../app/`](../app/
 4. **Step 1, core play: built** (Plan 5 in [PLANS.md](PLANS.md)): pass and play with the turning camera, undo and hints in untimed games, premoves, and games saved on the device with resume and file backup.
 5. **Step 2, review: built** (Plan 6 in [PLANS.md](PLANS.md)): games are analysed in the background after they end, and a Games list opens any of them for replay with an eval bar, move marks, accuracy and the better move on mistakes.
 6. **Step 3, insights, tips and Practice: built** (Plan 7 in [PLANS.md](PLANS.md)): stats over the last 20 games, the 24 tips with their picking rules, the review tip, opening names, and Practice from your own mistakes.
-7. **Step 4a, Study Desk UI kit: built** (Plan 8 in [PLANS.md](PLANS.md)): tokens, self-hosted fonts and baked textures, a new Home screen (invitation card, book spines), the game rails with medallions, clocks, scoresheet and plaques, and letter dialogs.
-8. Next: step 4b (Review, Insights, Practice, settings as desk objects, keyboard play), then phone polish (PWA, offline, ambience, calm motion).
+7. **Step 4, Study Desk UI kit: built** (Plan 8 in [PLANS.md](PLANS.md)):
+   - 4a: tokens, self-hosted fonts and baked textures, a new Home screen (invitation card, book spines), the game rails with medallions, clocks, scoresheet and plaques, and letter dialogs.
+   - 4b: Review, Insights and Practice to the mockups, saved games as ledger rows, settings as desk objects, and keyboard play with moves read out.
+8. Next: step 5, phone polish (PWA, offline, ambience, the interface sounds, haptics, calm motion).
 
 ## Other files in this repo
 

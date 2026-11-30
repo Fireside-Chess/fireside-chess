@@ -9,6 +9,9 @@ import { putGame } from './store.ts';
 import { moveLabels, accuracy, evalText, winPct, MATE } from './review.ts';
 import { movesOf, type Color, type GameRecord } from './record.ts';
 import { gameFacts } from './facts.ts';
+import { whyWords } from './words.ts';
+import { mark as inkMark } from './ink.ts';
+import { gauge } from './insights-screen.ts';
 
 type Scene = ReturnType<typeof createScene>;
 const $ = <E extends HTMLElement>(id: string) => document.getElementById(id) as E;
@@ -46,29 +49,45 @@ export function accuracyOf(r: GameRecord, side: Color, h = movesOf(r)) {
 
 // extra: the opening's name and the review tip for a game, worked out by main from the book and the current tips.
 type Extra = { opening?: string; tip?: { ply: number; text: string } | null };
-export function createReview(scene: Scene, status: (s: string) => void, onPractise: (cardId: string) => void, extra: (r: GameRecord) => Promise<Extra>) {
+const ROMAN = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii'];
+const MARK: Record<string, string> = { best: '★', inaccuracy: '?!', mistake: '?', blunder: '??' }; // shape as well as colour
+const NS = 'http://www.w3.org/2000/svg';
+const svgEl = (tag: string, attrs: Record<string, string | number>) => {
+  const e = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v));
+  return e;
+};
+const moveNo = (m: Move) => `${m.before.split(' ')[5]}${m.color === 'w' ? '.' : '…'}`;
+
+export function createReview(scene: Scene, onPractise: (cardId: string) => void, extra: (r: GameRecord) => Promise<Extra>) {
   let more: Extra = {};
   let facts: { r: GameRecord; all: ReturnType<typeof gameFacts> } | null = null; // per-move facts of the game on screen, once analysed
   let r: GameRecord | null = null, h: Move[] = [], ply = 0, waiting = 0, q: Promise<unknown> = Promise.resolve();
-  const list = $('moveList'), bar = $('evalBar');
+  const list = $('moveList'), bar = $('evalBar'), graph = $('rvGraph') as unknown as SVGSVGElement;
   const run = (job: () => Promise<void>) => { waiting++; q = q.then(job).catch((e) => console.error('review', e)).finally(() => waiting--); };
+  const me = () => r!.player ?? 'w';
 
   function open(rec: GameRecord) {
     run(async () => {
       r = live(rec); h = movesOf(r); ply = 0;
-      const side = r.player ?? 'w';
-      scene.reset(h[0]?.before); scene.setSide(side); scene.setCheck(null);
-      bar.hidden = !r.analyse; bar.classList.toggle('flip', side === 'b');
+      scene.reset(h[0]?.before); scene.setSide(me()); scene.setCheck(null);
+      bar.hidden = !r.analyse;
+      // The full scoresheet: numbered rows, white and black columns, a quality mark in the margin.
       list.textContent = '';
       h.forEach((m, i) => {
-        if (m.color === 'w' || i === 0) list.append(Object.assign(document.createElement('span'), { className: 'num', textContent: `${m.before.split(' ')[5]}${m.color === 'w' ? '.' : '…'}` }));
+        if (m.color === 'w' || i === 0) {
+          const li = document.createElement('li');
+          li.append(Object.assign(document.createElement('span'), { className: 'n', textContent: m.before.split(' ')[5] + '.' }));
+          if (m.color === 'b') li.append(document.createElement('span'));
+          list.append(li);
+        }
         const b = Object.assign(document.createElement('button'), { type: 'button', textContent: m.san });
         b.onclick = () => go(() => i + 1);
-        list.append(b);
+        list.lastElementChild!.append(b);
       });
-      more = {}; $('rvTip').hidden = true;
+      more = {}; setTab('summary');
       await step(h.length, false);
-      mark(); show(); addExtra(r);
+      marks(); show(); addExtra(r);
       analyse(r, refresh).then(() => addExtra(r!)).catch((e) => console.error('analysis', e));
     });
   }
@@ -76,22 +95,22 @@ export function createReview(scene: Scene, status: (s: string) => void, onPracti
   async function addExtra(rec: GameRecord) {
     const x = await extra(rec).catch(() => ({}) as Extra);
     if (rec !== r) return;
-    more = x; mark();
+    more = x; marks(); show();
     const b = $('rvTip');
-    b.hidden = !x.tip; b.textContent = x.tip?.text ?? '';
+    b.textContent = x.tip?.text ?? '';
     b.onclick = () => go(() => x.tip!.ply + 1);
   }
-  function close() { r = null; bar.hidden = true; $('rvPractise').hidden = true; $('rvTip').hidden = true; scene.hideHint(); scene.setCheck(null); }
+  function close() { r = null; bar.hidden = true; scene.hideHint(); scene.setCheck(null); }
 
   // Called after each analysed position; redraws only if that game is the one on screen.
-  function refresh(rec: GameRecord) { if (rec === r) { mark(); if (!waiting) show(); } }
+  function refresh(rec: GameRecord) { if (rec === r) { marks(); if (!waiting) show(); } }
 
   // Move to position k. One step plays at normal speed with sound; a jump (or a step while others queue) is instant.
   // `to` is worked out when the step runs, so quick taps of Forward each move one on.
   function go(to: (ply: number) => number) { run(async () => { if (r) { await step(Math.max(0, Math.min(h.length, to(ply))), waiting === 1); show(); } }); }
   async function step(k: number, animate: boolean) {
     animate &&= Math.abs(k - ply) === 1;
-    scene.hideHint(); scene.setCheck(null); $('rvPractise').hidden = true;
+    scene.hideHint(); scene.setCheck(null);
     if (k === 0 && ply > 1) { scene.reset(h[0]?.before); ply = 0; return; }
     // One at a time: the scene steps its timelines newest first, so overlapping instant moves would end in the wrong order.
     while (ply < k) {
@@ -108,52 +127,112 @@ export function createReview(scene: Scene, status: (s: string) => void, onPracti
     }
   }
 
-  // Quality marks in the move list (ui-kit: shape as well as colour, so colour is never the only signal).
-  function mark() {
-    const l = r?.analysis ? moveLabels(r.analysis, h) : [];
+  // Ribbon tabs: summary (graph and counts) and moves (the scoresheet).
+  function setTab(t: 'summary' | 'moves') {
+    for (const [tab, page, on] of [['tabSummary', 'rvSummary', t === 'summary'], ['tabMoves', 'rvMoves', t === 'moves']] as const) {
+      $(tab).ariaSelected = String(on); $(tab).tabIndex = on ? 0 : -1; $(page).hidden = !on;
+    }
+    if (t === 'moves') list.querySelector<HTMLElement>('[aria-current]')?.scrollIntoView({ block: 'nearest' });
+  }
+  $('tabSummary').onclick = () => setTab('summary');
+  $('tabMoves').onclick = () => setTab('moves');
+  $('tabSummary').parentElement!.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.stopPropagation(); const t = $('tabSummary').ariaSelected === 'true' ? 'moves' : 'summary';
+    setTab(t); $(t === 'moves' ? 'tabMoves' : 'tabSummary').focus();
+  });
+
+  // Everything that depends on the analysis: header, gauges, the ink graph, counts and the marks on the sheet.
+  function marks() {
+    const l = r?.analysis ? moveLabels(r.analysis, h) : [], side = me(), them = side === 'w' ? 'b' : 'w';
     list.querySelectorAll('button').forEach((b, i) => {
-      const x = l[i]; b.className = x?.label ?? ''; b.ariaCurrent = i === ply - 1 ? 'step' : null;
-      b.ariaLabel = x ? `${h[i].san}, ${x.label}` : h[i].san; b.title = x?.label ?? '';
+      const x = l[i]; b.className = x?.label ?? ''; b.dataset.mark = x ? MARK[x.label] ?? '' : '';
+      b.ariaLabel = `${moveNo(h[i])} ${h[i].san}${x ? `, ${x.label}` : ''}`;
     });
-    const acc = (c: Color) => accuracyOf(r!, c, h), [w, bl] = [acc('w'), acc('b')], hd = new Chess(); hd.loadPgn(r!.pgn);
-    const head = hd.getHeaders();
-    $('rvSummary').textContent = `${new Date(r!.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} · ${r!.result === '*' ? r!.how || 'unfinished' : r!.result}`
-      + (more.opening ? ` · ${more.opening}` : '')
-      + (w != null && bl != null ? ` · Accuracy: ${head.White ?? 'White'} ${w}%, ${head.Black ?? 'Black'} ${bl}%` : '');
+    const res = r!.how === 'abandoned' || r!.result === '*' ? 'unfinished' : r!.result === '1/2-1/2' ? 'drawn'
+      : !r!.player ? (r!.result === '1-0' ? 'white won' : 'black won') : (r!.result === '1-0') === (side === 'w') ? 'won' : 'lost';
+    const n = Math.ceil(h.length / 2);
+    $('rvSub').textContent = [res, r!.mode === 'bot' ? `level ${ROMAN[(r!.level ?? 1) - 1]}` : 'pass and play', `${n} move${n === 1 ? '' : 's'}`, more.opening].filter(Boolean).join(' · ');
+    const who = (c: Color) => (r!.player ? (c === side ? 'you' : r!.mode === 'bot' ? 'the bot' : 'your friend') : c === 'w' ? 'white' : 'black');
+    gauge($('rvGaugeMe'), accuracyOf(r!, side, h), who(side));
+    gauge($('rvGaugeThem'), accuracyOf(r!, them, h), who(them));
+    // Counts for your moves (or White's when neither side was yours).
+    const mine = l.filter((x, i) => x && h[i].color === side).map((x) => x!.label);
+    const box = $('rvCounts'); box.textContent = '';
+    for (const [k, word] of [['best', 'best'], ['good', 'good'], ['inaccuracy', 'inaccuracies'], ['mistake', 'mistakes'], ['blunder', 'blunders']] as const) {
+      const d = Object.assign(document.createElement('div'), { className: k });
+      d.append(Object.assign(document.createElement('b'), { textContent: String(mine.filter((x) => x === k).length) }), Object.assign(document.createElement('span'), { textContent: word }));
+      box.append(d);
+    }
+    drawGraph(l);
   }
 
-  // Board extras for the current position: check glow, eval bar, the move's label, and a better move as an arrow.
+  // The ink graph: White's winning chance across the game on graph paper; your mistakes dotted, blunders ringed.
+  const gx = (i: number) => 8 + (340 * i) / Math.max(1, h.length), gy = (cp: number) => 4 + (1 - winPct(cp) / 100) * 56;
+  function drawGraph(l: ReturnType<typeof moveLabels>) {
+    graph.textContent = '';
+    const cp = r?.analysis?.cp ?? [];
+    graph.append(svgEl('line', { x1: 0, y1: 32, x2: 356, y2: 32, class: 'even' }));
+    if (cp.length > 1) graph.append(svgEl('polyline', { points: cp.map((c, i) => `${gx(i)},${gy(c)}`).join(' ') }));
+    l.forEach((x, i) => {
+      if (!x || h[i].color !== me() || (x.label !== 'mistake' && x.label !== 'blunder') || cp[i + 1] == null) return;
+      graph.append(svgEl('circle', { cx: gx(i + 1), cy: gy(cp[i + 1]), r: 2.6, class: 'dot' }));
+      if (x.label === 'blunder') graph.append(svgEl('ellipse', { cx: gx(i + 1), cy: gy(cp[i + 1]), rx: 9, ry: 6.5, class: 'ring', transform: `rotate(-10 ${gx(i + 1)} ${gy(cp[i + 1])})` }));
+    });
+    graph.append(svgEl('line', { x1: gx(ply), y1: 0, x2: gx(ply), y2: 64, class: 'now' }));
+    const worst = l.findIndex((x, i) => x?.label === 'blunder' && h[i].color === me());
+    graph.ariaLabel = `Winning chances over the game${cp.length > 1 ? '' : ', still being analysed'}${worst >= 0 ? `. Biggest slip: ${moveNo(h[worst])} ${h[worst].san}` : ''}. Tap to jump to a move.`;
+  }
+  graph.addEventListener('click', (e) => {
+    const b = graph.getBoundingClientRect(), x = ((e.clientX - b.left) / b.width) * 356;
+    go(() => Math.round(((x - 8) / 340) * h.length));
+  });
+
+  // The current move: board extras, the move card, the brass eval rule and the scoresheet's ink mark.
   function show() {
     if (!r) return;
+    list.querySelectorAll('.ink').forEach((x) => x.remove());
     list.querySelectorAll('button').forEach((b, i) => { b.ariaCurrent = i === ply - 1 ? 'step' : null; });
-    list.querySelector<HTMLElement>('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    const cur = list.querySelector<HTMLElement>('[aria-current]');
+    if (cur) { inkMark(cur, 'line'); cur.scrollIntoView({ block: 'nearest' }); }
+    graph.querySelector('.now')?.setAttribute('x1', String(gx(ply))); graph.querySelector('.now')?.setAttribute('x2', String(gx(ply)));
     const a = r.analysis, g = new Chess(ply ? h[ply - 1].after : h[0]?.before);
     if (g.inCheck()) scene.setCheck(g.findPiece({ type: 'k', color: g.turn() })[0]);
-    const cp = a?.cp[ply];
-    $('evalFill').style.height = `${cp == null ? 50 : winPct(cp)}%`;
-    $('evalText').textContent = cp == null ? '…' : evalText(cp);
-    // Your mistakes and missed winning moves are Practice cards (stats.ts practiceCards).
+    // The rule reads from your side: the marker to the right when you are better.
+    const cp = a?.cp[ply], you = me() === 'w' ? 1 : -1;
+    bar.style.setProperty('--at', `${cp == null ? 50 : winPct(you * cp)}%`);
+    $('evalText').textContent = cp == null ? '…' : evalText(you * cp);
     if (r.player && complete(r, h) && facts?.r !== r) facts = { r, all: gameFacts(r, h) };
     const f = ply && facts?.r === r ? facts.all?.[ply - 1] : undefined;
-    const card = f && f.color === r.player && (f.label === 'mistake' || f.label === 'blunder' || (f.chance && !f.found));
-    $('rvPractise').hidden = !card;
+    // Your mistakes and missed winning moves are Practice cards (stats.ts practiceCards).
+    const isCard = !!f && f.color === r.player && (f.label === 'mistake' || f.label === 'blunder' || (!!f.chance && !f.found));
     const cardId = `${r.id}:${ply - 1}`; // fixed now, so a tap during a later step still means this move
-    $('rvPractise').onclick = () => onPractise(cardId);
-    if (!ply) { status(h.length ? 'Start of the game' : 'No moves in this game'); return; }
-    const m = h[ply - 1], x = a ? moveLabels(a, h)[ply - 1] : null, best = a?.best[ply - 1];
-    let text = `${m.before.split(' ')[5]}${m.color === 'w' ? '.' : '…'} ${m.san}`;
-    if (x) text += ` · ${x.label}`;
-    if (x && (x.label === 'mistake' || x.label === 'blunder') && best) {
-      scene.showHint(best.slice(0, 2), best.slice(2, 4));
-      text += `. Better was ${new Chess(m.before).move({ from: best.slice(0, 2), to: best.slice(2, 4), promotion: best[4] }).san}`;
+    $('rvPractise').hidden = !isCard; $('rvPractise').onclick = () => onPractise(cardId);
+    $('rvBest').hidden = true; $('mvChance').textContent = ''; $('mvLabel').textContent = ''; $('mvLabel').className = '';
+    const pending = r.analyse && !complete(r, h) ? ` Analysing, ${a?.cp.length ?? 0} of ${h.length + 1} positions.` : '';
+    if (!ply) {
+      $('mvSan').textContent = h.length ? 'The start' : 'No moves';
+      $('mvWhy').textContent = (more.opening ? `${more.opening}.` : 'Step through the game, or tap the graph.') + pending;
+      $('rvTip').hidden = !more.tip;
+      return;
     }
-    if (r.analyse && a && !complete(r, h)) text += ` · analysing ${a.cp.length} of ${h.length + 1}`;
-    else if (r.analyse && !a) text += ' · analysing';
-    status(text);
+    const m = h[ply - 1], x = a ? moveLabels(a, h)[ply - 1] : null, best = a?.best[ply - 1];
+    $('mvSan').textContent = `${moveNo(m)} ${m.san}${x ? MARK[x.label]?.replace('★', '') ?? '' : ''}`;
+    if (x) { $('mvLabel').textContent = x.label; $('mvLabel').className = x.label; }
+    if (x && a) { const s = m.color === 'w' ? 1 : -1; $('mvChance').textContent = `winning chance ${Math.round(winPct(s * a.cp[ply - 1]))}% → ${Math.round(winPct(s * a.cp[ply]))}%`; }
+    let why = f ? whyWords(f, m, a?.best[ply], m.color === r.player) ?? '' : '';
+    if (x && best && (x.label === 'inaccuracy' || x.label === 'mistake' || x.label === 'blunder')) {
+      const san = new Chess(m.before).move({ from: best.slice(0, 2), to: best.slice(2, 4), promotion: best[4] }).san;
+      why += `${why ? ' ' : ''}Best was ${moveNo(m)} ${san}.`;
+      $('rvBest').hidden = false;
+      $('rvBest').onclick = () => scene.showHint(best.slice(0, 2), best.slice(2, 4));
+    } else if (x?.label === 'best') why ||= 'The engine’s first choice.';
+    $('mvWhy').textContent = why + pending;
+    $('rvTip').hidden = !more.tip || !!why; // the game's tip fills the card when this move has nothing to say
   }
 
   addEventListener('keydown', (e: KeyboardEvent) => {
-    if (!r || (e.target as HTMLElement).closest('dialog, input, select, textarea')) return;
+    if (!r || (e.target as HTMLElement).closest('dialog, input, select, textarea, [role=tablist]')) return;
     const to = ({ ArrowLeft: (p: number) => p - 1, ArrowRight: (p: number) => p + 1, Home: () => 0, End: () => h.length } as Record<string, (p: number) => number>)[e.key];
     if (to) { e.preventDefault(); go(to); }
   });
