@@ -1,0 +1,44 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          "kit.html"
+        ],
+        "createdAt": "2026-11-30T15:05:03.483Z",
+        "reason": "Claude: turn-lamp and running-clock halos are specified in docs/ui-kit.md (Turn lamp: 8 px halo; Clock running: halo)"
+      },
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          "index.html"
+        ],
+        "createdAt": "2026-11-30T15:07:08.365Z",
+        "reason": "Claude: turn-lamp and running-clock halos are specified in docs/ui-kit.md (Turn lamp: 8 px halo; Clock running: halo)"
+      },
+      {
+        "rule": "wide-tracking",
+        "value": "*",
+        "files": [
+          "index.html"
+        ],
+        "createdAt": "2026-11-30T15:07:08.386Z",
+        "reason": "Claude: tracked text is only short engraved small-caps labels, which docs/ui-kit.md specifies at .10-.18em (--type-label, --type-cta)"
+      },
+      {
+        "rule": "nested-cards",
+        "value": "*",
+        "files": [
+          "index.html"
+        ],
+        "createdAt": "2026-11-30T15:07:08.406Z",
+        "reason": "Claude: the invitation card sits in its brass frame by design (docs/ui-kit.md Invitation card: 5 px brass frame around the card)"
+      }
+    ]
+  }
+}

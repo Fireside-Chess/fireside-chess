@@ -4,7 +4,8 @@ import { Chess, type Move } from 'chess.js';
 import { createScene } from './scene.ts';
 import { planMove, planReturn, reversePlan, premoveTargets, sq as sqVec } from './motion.ts';
 import { tokens, SPEEDS } from './tokens.ts';
-import { loadSounds, play, playCues, unlockAudio, resetGameSounds } from './sound.ts';
+import { loadSounds, play, playCues, unlockAudio, resetGameSounds, audio } from './sound.ts';
+import { inkRow, mark } from './ink.ts';
 import { LEVELS, ready as botReady, newGame as botNewGame, botMove, stats as botStats, hint as botHint } from './bot.ts';
 import { movesOf, pgnWithClocks, undoPlies, outcome, validRecords, type Color, type GameRecord, type Mode } from './record.ts';
 import { putGame, getGame, allGames } from './store.ts';
@@ -17,7 +18,13 @@ import { tipsFor, pickTips, dismiss, reviewTip, emptyState, type TipState } from
 
 const $ = <E extends HTMLElement>(id: string) => document.getElementById(id) as E;
 const other = (c: Color): Color => (c === 'w' ? 'b' : 'w');
-const status = (s: string) => { $('status').textContent = s; };
+const status = (s: string) => { $('status').textContent = s; }; // the line under the away screens (review, Practice)
+// A paper slip: a short note that slides out for a few seconds.
+let slipTimer = 0;
+function slip(s: string, ms = 3000) {
+  const el = $('slip'); el.textContent = s; el.classList.add('show');
+  clearTimeout(slipTimer); slipTimer = window.setTimeout(() => el.classList.remove('show'), ms);
+}
 
 // ---- Tuned tokens survive reloads ----
 const SPEC = { ...tokens };
@@ -28,7 +35,7 @@ const saveTokens = () => localStorage.setItem('fireside.tokens', JSON.stringify(
 // you: your side vs the bot; owner: the device owner's side in pass and play (null = neither);
 // viewer: the side the camera sits behind. epoch changes on new game and undo, so stale awaits drop out.
 let chess = new Chess(), mode: Mode = 'bot', you: Color = 'w', owner: Color | null = 'w', viewer: Color = 'w';
-let epoch = 0, busy = false, over = false, turning = false, resumePaused = false, away = false; // away: on the review, Insights or Practice screen
+let epoch = 0, busy = false, over = false, turning = false, resumePaused = false, away = true; // away: on Home, review, Insights or Practice
 let premove: { from: string; to: string } | null = null;
 let rec: GameRecord | null = null;
 const clock = { on: false, ms: { w: 0, b: 0 }, inc: 0, side: null as Color | null, t: 0 };
@@ -87,14 +94,14 @@ const kingSq = (c: Color) => chess.findPiece({ type: 'k', color: c })[0];
 function save() {
   if (!rec) return;
   rec.pgn = pgnWithClocks(chess, rec.clocks);
-  putGame(structuredClone(rec)).catch((e) => status(`Could not save the game: ${e}`));
+  putGame(structuredClone(rec)).catch((e) => slip(`Could not save the game: ${e}`, 6000));
 }
 
 async function commit(m: Move, how: { drag?: { x: number; y: number; z: number }; fromY?: number }, by: 'hand' | 'bot' | 'premove') {
   const id = epoch;
   busy = true;
   scene.setCheck(null); scene.hideHint();
-  pressClock(m.color);
+  pressClock(m.color); renderRails();
   if (clock.on) rec!.clocks.push(clock.ms[m.color]);
   // Premoves play at Instant; under 10 s on the mover's clock, moves play at Brisk (motion-spec "Move speed").
   const speed = by === 'premove' ? 0 : clock.on && clock.ms[m.color] < 10000 ? Math.min(tokens.speed, SPEEDS.Brisk) : undefined;
@@ -121,12 +128,12 @@ function nextTurn() {
     premove = null; scene.setGhost(null);
     if (legal) return commit(chess.move({ from: pm.from, to: pm.to, promotion: legal.promotion ? 'q' : undefined }), {}, 'premove');
   }
-  status('Your move');
+  renderRails();
 }
 
 async function botTurn() {
   const id = epoch;
-  status('The bot is thinking…');
+  renderRails();
   await botReady;
   const r = await botMove(chess, clock.on ? clock.ms[other(you)] : undefined);
   if (id !== epoch || over) return;
@@ -138,17 +145,17 @@ async function botTurn() {
 const camSel = $<HTMLSelectElement>('camMode');
 camSel.value = localStorage.getItem('fireside.camMode') ?? 'turn';
 camSel.onchange = () => localStorage.setItem('fireside.camMode', camSel.value);
-const clocks = [$('clockTop'), $('clockBottom')];
+const players = [$('pTop'), $('pBottom')];
 async function passTurn() {
   const next = chess.turn(), id = epoch;
-  status(`${sideName(next)} to move`);
+  renderRails();
   if (camSel.value === 'fixed') return startClock(next);
   turning = true;
   await sleep(250);
   if (id !== epoch) return;
   const dur = camSel.value === 'fast' ? 1000 : 1600, t = scene.turnTo(next, dur, reduced());
-  t.at(0.5 - 300 / dur).then(() => { if (id === epoch) clocks.forEach((c) => c.classList.add('fade')); });
-  t.at(0.5).then(() => { if (id === epoch) viewer = next; clocks.forEach((c) => c.classList.remove('fade')); });
+  t.at(0.5 - 300 / dur).then(() => { if (id === epoch) players.forEach((c) => c.classList.add('fade')); });
+  t.at(0.5).then(() => { if (id === epoch) { viewer = next; renderRails(); } players.forEach((c) => c.classList.remove('fade')); });
   t.at(0.7).then(() => { if (id === epoch) turning = false; });   // the next player may touch a piece
   t.at(1).then(() => { if (id === epoch) startClock(next); });     // the turn costs no one time
 }
@@ -167,15 +174,15 @@ function pressClock(mover: Color) {
 }
 const fmt = (ms: number) => {
   ms = Math.max(0, ms);
-  if (ms < 10000) return (ms / 1000).toFixed(1);
+  if (ms < 20000) return (ms / 1000).toFixed(1);
   const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
 setInterval(() => {
   if (!clock.on || away) return;
   const left = (c: Color) => clock.ms[c] - (clock.side === c && !over ? performance.now() - clock.t : 0);
   for (const [el, c] of [[$('clockBottom'), viewer], [$('clockTop'), other(viewer)]] as const) {
-    const ms = left(c); el.textContent = fmt(ms);
-    el.classList.toggle('active', clock.side === c && !over); el.classList.toggle('low', ms < 10000);
+    const ms = left(c); el.firstElementChild!.textContent = fmt(ms);
+    el.classList.toggle('active', clock.side === c && !over); el.classList.toggle('low', ms < 20000);
   }
   if (!over && clock.side && left(clock.side) <= 0) endGame('time', clock.side);
 }, 100);
@@ -202,18 +209,17 @@ async function undo() {
   rec.undos++; save();
   busy = false;
   if (chess.inCheck()) scene.setCheck(kingSq(chess.turn()));
-  nextTurn();
+  renderRails(); nextTurn();
 }
 async function hint() {
   if (busy || turning || over || !casual() || (mode === 'bot' && chess.turn() !== you) || !rec) return;
   const fen = chess.fen();
-  status('Looking for a move…');
+  slip('Looking for a move…');
   await botReady;
   const uci = await botHint(fen);
   if (chess.fen() !== fen || over) return;
   scene.showHint(uci.slice(0, 2), uci.slice(2, 4));
   rec.hints++; save();
-  status(mode === 'pass' ? `${sideName(chess.turn())} to move` : 'Your move');
 }
 $('undo').onclick = undo;
 $('hint').onclick = hint;
@@ -223,6 +229,7 @@ const DRAWS: Record<string, string> = { stalemate: 'Stalemate', repetition: 'Thr
 let result = { title: '', sub: '' };
 function endGame(reason?: 'resignation' | 'time', loser?: Color) {
   if (over) return;
+  if (clock.on && clock.side) { clock.ms[clock.side] -= performance.now() - clock.t; clock.side = null; } // stop the running clock where it stands
   over = true; busy = false; turning = false; premove = null; scene.setGhost(null); scene.clearSelection(); scene.hideHint();
   const o = outcome(chess, reason, loser);
   const name = (c: Color) => (mode === 'pass' ? sideName(c) : c === you ? 'You' : 'The bot');
@@ -234,7 +241,8 @@ function endGame(reason?: 'resignation' | 'time', loser?: Color) {
     result = { title: 'Draw', sub: DRAWS[o.how] };
     scene.drawGlow([kingSq('w'), kingSq('b')]); play('draw');
   }
-  status(`${result.title}: ${result.sub}`);
+  renderRails(); slip(`${result.title}: ${result.sub}`);
+  if (o.how === 'time' && o.loser) clockOf(o.loser).classList.add('flag');
   if (rec) {
     chess.setHeader('Result', o.result); Object.assign(rec, { result: o.result, how: o.how, ended: new Date().toISOString() }); save();
     analyse(rec, review.refresh).catch((e) => console.error('analysis', e)); // in the background, ready for review
@@ -248,11 +256,14 @@ async function showEnd() {
   const n = Math.ceil(chess.history().length / 2);
   $('endTitle').textContent = result.title;
   $('endSub').textContent = `${result.sub} · ${mode === 'pass' ? 'Pass and play' : `${LEVELS[level()].name} bot`} · ${n} move${n === 1 ? '' : 's'}`;
+  $('endSeal').textContent = chess.getHeaders().Result === '1/2-1/2' ? '½' : (chess.getHeaders().Result ?? '').replace('-', '–');
   $('feltSet').hidden = mode === 'pass';
   ($('note') as HTMLTextAreaElement).value = '';
   document.querySelectorAll<HTMLInputElement>('input[name=felt]').forEach((r) => { r.checked = false; });
+  feltInk.redraw();
   $<HTMLDialogElement>('end').showModal();
-  $('savedCount').textContent = `${(await allGames()).length} games saved on this device`;
+  const n2 = (await allGames()).length;
+  $('savedCount').textContent = `${n2} game${n2 === 1 ? '' : 's'} saved on this device`;
 }
 $('end').addEventListener('close', () => {
   const how = $<HTMLDialogElement>('end').returnValue;
@@ -301,21 +312,25 @@ async function showGames() {
   }
   $<HTMLDialogElement>('games').showModal();
 }
-// Leave the game for one of the away screens. The game is saved after every move, so coming back resumes it.
+// Screens: Home, the game, and the away screens. The game is saved after every move, so leaving it and coming
+// back (resume) puts it back exactly as it was.
 const PANELS = ['review', 'insights', 'practice'] as const;
-function goAway(panel: (typeof PANELS)[number]) {
+type Screen = 'home' | 'play' | (typeof PANELS)[number];
+function setScreen(s: Screen) {
+  document.body.className = s === 'home' || s === 'play' ? s : 'away';
+  PANELS.forEach((p) => { $(p).hidden = p !== s; });
+  toggleSheet(false);
+}
+function goAway(panel: Exclude<Screen, 'play'>) {
   if (busy || turning) return false; // let a move or the camera walk finish, so the game is saved as it stands
   epoch++; away = true; premove = null;
   scene.setGhost(null); scene.clearSelection(); review.close(); practice.close();
-  document.body.classList.add('away');
-  PANELS.forEach((p) => { $(p).hidden = p !== panel; });
+  setScreen(panel);
+  if (panel === 'home') renderHome();
   return true;
 }
-function backToPlay() {
-  review.close(); practice.close(); away = false;
-  document.body.classList.remove('away'); PANELS.forEach((p) => { $(p).hidden = true; });
-  if (rec && !over && !rec.how && chess.history().length) resume(rec); else newGame();
-}
+function toPlay() { review.close(); practice.close(); away = false; setScreen('play'); }
+const inProgress = () => !!rec && !over && !rec.how && chess.history().length > 0;
 function openReview(r: GameRecord) { if (goAway('review')) review.open(r); }
 async function openPractice(first?: string) {
   if (!goAway('practice')) return;
@@ -361,7 +376,7 @@ insFilter.onchange = showInsights;
 $('gamesBtn').onclick = $('rvGames').onclick = $('insGames').onclick = showGames;
 $('insightsBtn').onclick = $('rvInsights').onclick = $('pqInsights').onclick = showInsights;
 $('insPractice').onclick = () => openPractice();
-document.querySelectorAll<HTMLElement>('.backToPlay').forEach((b) => { b.onclick = backToPlay; });
+document.querySelectorAll<HTMLElement>('.backHome').forEach((b) => { b.onclick = () => goAway('home'); });
 
 // ---- Backup: export and import every game as one JSON file ----
 $('export').onclick = async () => {
@@ -383,20 +398,122 @@ $<HTMLInputElement>('importFile').onchange = async (e) => {
   msg.textContent = `Imported ${added} game${added === 1 ? '' : 's'}${games.length - added ? `, ${games.length - added} already here` : ''}.`;
 };
 
-// ---- Controls ----
-const levelSel = $<HTMLSelectElement>('level'), modeSel = $<HTMLSelectElement>('mode'), colorSel = $<HTMLSelectElement>('color');
-const ownerSel = $<HTMLSelectElement>('owner'), timeSel = $<HTMLSelectElement>('time');
-LEVELS.forEach((l, i) => levelSel.add(new Option(`${i + 1} · ${l.name}`, String(i))));
+// ---- Home: the invitation card (bot or pass and play) and the book spines ----
+const ROMAN = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii'];
+const invite = $<HTMLFormElement>('invite');
+LEVELS.forEach((l, i) => {
+  const lab = document.createElement('label'), input = Object.assign(document.createElement('input'), { type: 'radio', name: 'level', value: String(i) });
+  input.setAttribute('aria-label', `Level ${i + 1}, ${l.name}`);
+  lab.append(input, Object.assign(document.createElement('span'), { textContent: ROMAN[i] }));
+  $('levelRow').append(lab);
+});
+const pick = (n: string) => invite.elements.namedItem(n) as RadioNodeList;
+const levelSel = pick('level'), colorSel = pick('side'), ownerSel = pick('owner'), timeSel = pick('clock');
 levelSel.value = localStorage.getItem('fireside.level') ?? '2';
-modeSel.value = localStorage.getItem('fireside.mode') ?? 'bot';
+colorSel.value = localStorage.getItem('fireside.side') ?? 'w';
+ownerSel.value = localStorage.getItem('fireside.owner') ?? 'w';
+timeSel.value = localStorage.getItem('fireside.clock') ?? '600+0';
+let homeMode = (localStorage.getItem('fireside.mode') ?? 'bot') as Mode;
 const level = () => +levelSel.value;
-function showPickers() {
-  const pass = modeSel.value === 'pass';
-  $('levelLabel').hidden = $('colorLabel').hidden = pass; $('ownerLabel').hidden = !pass;
+const inks = [...document.querySelectorAll<HTMLElement>('#invite .inkRow')].map(inkRow);
+const feltInk = inkRow($('feltRow'));
+const strength = (i: number) => (LEVELS[i].full ? 'full strength' : `about ${LEVELS[i].sfElo ?? LEVELS[i].elo}`);
+const dayPart = () => { const h = new Date().getHours(); return h < 12 ? 'morning' : h < 18 ? 'afternoon' : 'evening'; };
+function renderCard() {
+  const pass = homeMode === 'pass';
+  $('levelRow').hidden = $('sideRow').hidden = pass; $('ownerRow').hidden = !pass;
+  $('inviteKind').textContent = pass ? 'between friends' : `a${dayPart() === 'morning' ? '' : 'n'} ${dayPart()} game`;
+  $('inviteNote').textContent = pass ? 'one phone' : strength(level());
+  $('inviteTitle').innerHTML = pass ? 'Pass and play' : `against <i></i>`;
+  if (!pass) $('inviteTitle').querySelector('i')!.textContent = LEVELS[level()].name;
+  $('modeTitle').textContent = pass ? 'against the bot' : 'pass and play';
+  $('modeNote').textContent = pass ? 'eight levels, i to viii' : 'two players, one phone';
+  inks.forEach((k) => k.redraw());
 }
-modeSel.onchange = showPickers; showPickers();
-// Undo and Hint follow the game in play, not the pickers.
+invite.addEventListener('change', renderCard);
+invite.onsubmit = (e) => { e.preventDefault(); toPlay(); newGame(); };
+$('modeSpine').onclick = () => { homeMode = homeMode === 'bot' ? 'pass' : 'bot'; localStorage.setItem('fireside.mode', homeMode); renderCard(); };
+$('resumeSpine').onclick = () => { if (rec && inProgress()) { toPlay(); resume(rec); } };
+async function renderHome() {
+  $('greetWhen').textContent = `good ${dayPart()}`;
+  renderCard();
+  $('resumeSpine').hidden = !inProgress();
+  if (rec && inProgress()) {
+    $('resumeNote').textContent = `move ${Math.ceil(chess.history().length / 2)} · ${rec.mode === 'bot' ? `against level ${ROMAN[(rec.level ?? 1) - 1]}` : 'pass and play'}`;
+  }
+  const games = (await allGames()).map(live), done = games.filter((g) => g.how || g.result !== '*').length;
+  $('gamesNote').textContent = done ? `${done} game${done === 1 ? '' : 's'}` : 'none yet';
+  try {
+    const ins = insights(games, 'all', await loadBook()), n = (await coaching()).tips.length;
+    $('insightsNote').textContent = ins.now.games && ins.now.accuracy != null ? `accuracy ${ins.now.accuracy}% · ${n} tip${n === 1 ? '' : 's'}` : 'your ledger';
+  } catch (e) { console.error('home insights', e); }
+}
+$('settingsBtn').onclick = () => $<HTMLDialogElement>('settings').showModal();
+// Undo and Hint follow the game in play, not the card.
 const showAids = () => { $('undo').hidden = $('hint').hidden = !casual(); };
+
+// ---- The rails: who sits where, whose turn, material, the scoresheet ----
+const VALUE: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+const clockOf = (c: Color) => $(c === viewer ? 'clockBottom' : 'clockTop');
+function renderRails() {
+  const t = rec?.timeControl, tc = !t ? 'untimed' : t.inc ? `${t.base / 60} + ${t.inc}` : `${t.base / 60} min`, lv = level();
+  $('nameplate').textContent = mode === 'bot' ? `level ${ROMAN[lv]} · ${tc}` : `friends · ${tc}`;
+  let diff = 0;
+  for (const row of chess.board()) for (const p of row) if (p) diff += (p.color === 'w' ? 1 : -1) * VALUE[p.type];
+  for (const [el, c] of [[$('pTop'), other(viewer)], [$('pBottom'), viewer]] as const) {
+    const bot = mode === 'bot' && c !== you, turn = !over && chess.turn() === c;
+    el.querySelector('.medal')!.className = `medal ${c}${bot && turn ? ' thinking' : ''}`;
+    el.querySelector('.disc')!.textContent = '\u265A\uFE0E';
+    el.querySelector('.name')!.textContent = mode === 'bot' ? (bot ? LEVELS[lv].name : 'You') : sideName(c);
+    el.querySelector('.state')!.textContent = turn ? (bot ? 'thinking' : mode === 'pass' && c !== viewer ? 'to move' : 'your move')
+      : bot ? `level ${ROMAN[lv]} · ${strength(lv)}` : '';
+    el.classList.toggle('turn', turn);
+    const ahead = c === 'w' ? diff : -diff;
+    el.querySelector('.mat')!.textContent = ahead > 0 ? `+${ahead}` : '';
+  }
+  renderSheet();
+}
+let shownPlies = -1;
+function renderSheet() {
+  const h = chess.history(), strip = $('stripMoves'), rows = $('sheetRows');
+  if (h.length === shownPlies) return;
+  const grew = h.length > shownPlies && shownPlies >= 0; shownPlies = h.length;
+  strip.textContent = ''; rows.textContent = '';
+  const start = chess.history({ verbose: true })[0]?.before ?? chess.fen(), first = +start.split(' ')[5], blackFirst = start.split(' ')[1] === 'b';
+  const num = (i: number) => first + Math.floor((i + (blackFirst ? 1 : 0)) / 2), white = (i: number) => (i + (blackFirst ? 1 : 0)) % 2 === 0;
+  if (!h.length) strip.append(Object.assign(document.createElement('span'), { textContent: '—', className: 'dim' }));
+  const from = Math.max(0, h.length - (innerWidth >= 600 ? 8 : 4)); // ui-kit: 4 half-moves on a phone, 8 on a tablet
+  for (let i = from; i < h.length; i++) {
+    const sp = Object.assign(document.createElement('span'), { textContent: white(i) ? `${num(i)}. ${h[i]}` : i === from ? `${num(i)}… ${h[i]}` : h[i] });
+    if (i === h.length - 1) { sp.className = 'latest'; mark(sp, 'line', grew); }
+    strip.append(sp);
+  }
+  for (let i = 0; i < h.length; i++) {
+    if (i === 0 || white(i)) {
+      const li = document.createElement('li');
+      li.append(Object.assign(document.createElement('span'), { className: 'n', textContent: `${num(i)}.` }));
+      if (!white(i)) li.append(document.createElement('span'));
+      rows.append(li);
+    }
+    rows.lastElementChild!.append(Object.assign(document.createElement('span'), { textContent: h[i], className: i === h.length - 1 ? 'latest' : '' }));
+  }
+  rows.lastElementChild?.scrollIntoView({ block: 'nearest' });
+}
+function toggleSheet(open = !$('sheet').classList.contains('open')) {
+  $('sheet').classList.toggle('open', open); $('strip').setAttribute('aria-expanded', String(open));
+}
+$('strip').onclick = () => toggleSheet();
+$('sheet').onclick = () => toggleSheet(false);
+
+// Sound on or off, kept between visits.
+const soundBtn = $('soundBtn');
+function setSound(on: boolean) {
+  audio.muted = !on; soundBtn.setAttribute('aria-pressed', String(on)); soundBtn.classList.toggle('off', !on);
+  localStorage.setItem('fireside.muted', on ? '0' : '1');
+}
+setSound(localStorage.getItem('fireside.muted') !== '1');
+soundBtn.onclick = () => setSound(audio.muted);
+$('backHome').onclick = () => goAway('home');
 
 function startRecord() {
   const tc = clock.on ? { base: clock.ms.w / 1000, inc: clock.inc / 1000 } : null;
@@ -415,8 +532,9 @@ function abandon() { // a game left mid-way is kept, marked abandoned
 function newGame() {
   abandon();
   epoch++; over = busy = turning = resumePaused = false; premove = null;
-  localStorage.setItem('fireside.level', levelSel.value); localStorage.setItem('fireside.mode', modeSel.value);
-  mode = modeSel.value as Mode;
+  for (const [k, v] of [['level', levelSel], ['side', colorSel], ['owner', ownerSel], ['clock', timeSel]] as const) localStorage.setItem(`fireside.${k}`, v.value);
+  mode = homeMode; shownPlies = -1;
+  document.querySelectorAll('.clock').forEach((c) => c.classList.remove('flag'));
   if (mode === 'bot') { const c = colorSel.value; you = c === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : (c as Color); owner = you; }
   else { owner = ownerSel.value === 'n' ? null : (ownerSel.value as Color); you = owner ?? 'w'; }
   chess = new Chess();
@@ -430,15 +548,17 @@ function newGame() {
   scene.reset(); scene.setSide(viewer); resetGameSounds();
   if (mode === 'bot') botNewGame(level());
   if (mode === 'bot' && chess.turn() !== you) botTurn();
-  else status(mode === 'pass' ? 'White to move' : 'Your move');
+  renderRails();
 }
 
 // Put a saved, unfinished game back on the board: moves replayed at Instant, clocks paused until a touch.
-async function resume(r: GameRecord) {
+// go = false only sets the position (Home at start-up); the game carries on when it is resumed.
+async function resume(r: GameRecord, go = true) {
   const g = new Chess(); g.loadPgn(r.pgn);
   const h = g.history({ verbose: true });
   epoch++; over = busy = turning = false; premove = null;
-  rec = r; mode = r.mode; modeSel.value = mode; showPickers();
+  rec = r; mode = r.mode; homeMode = mode; shownPlies = -1;
+  document.querySelectorAll('.clock').forEach((c) => c.classList.remove('flag'));
   if (mode === 'bot') { you = r.player ?? 'w'; owner = you; levelSel.value = String((r.level ?? 3) - 1); colorSel.value = you; }
   else { owner = r.player; you = owner ?? 'w'; ownerSel.value = owner ?? 'n'; }
   const tc = r.timeControl;
@@ -456,16 +576,21 @@ async function resume(r: GameRecord) {
   showAids();
   viewer = mode === 'bot' ? you : camSel.value === 'fixed' ? owner ?? 'w' : chess.turn();
   scene.setSide(viewer);
+  renderRails();
+  if (!go) return;
   if (mode === 'bot') botNewGame(level());
   if (chess.isGameOver()) return endGame();
   if (chess.inCheck()) scene.setCheck(kingSq(chess.turn()));
   if (mode === 'bot' && chess.turn() !== you) { startClock(chess.turn()); return botTurn(); }
   resumePaused = clock.on;
-  status(mode === 'pass' ? `${sideName(chess.turn())} to move` : 'Your move');
 }
 
-$('new').onclick = () => newGame();
-$('resign').onclick = () => { if (!over && !busy && chess.history().length) endGame('resignation', mode === 'pass' ? chess.turn() : you); };
+// Resign asks first, in a letter.
+const resignAsk = $<HTMLDialogElement>('resignAsk');
+$('resign').onclick = () => { if (!over && !busy && chess.history().length) { resignAsk.returnValue = ''; resignAsk.showModal(); } };
+resignAsk.addEventListener('close', () => {
+  if (resignAsk.returnValue === 'yes' && !over && !busy && chess.history().length) endGame('resignation', mode === 'pass' ? chess.turn() : you);
+});
 
 // The feel prototype kept ratings in localStorage; move them into the games store once.
 async function migrate() {
@@ -481,9 +606,7 @@ async function migrate() {
   localStorage.removeItem('fireside.results');
 }
 
-// ---- Tuning drawer: one slider per motion token ----
-const tune = $('tune'), tuneBtn = $('tuneBtn');
-tuneBtn.onclick = () => { tune.hidden = !tune.hidden; tuneBtn.setAttribute('aria-expanded', String(!tune.hidden)); };
+// ---- Motion tuning (in Settings): one slider per motion token ----
 const speedSel = $<HTMLSelectElement>('speed');
 Object.entries(SPEEDS).forEach(([n, v]) => speedSel.add(new Option(n, String(v))));
 speedSel.value = String(tokens.speed);
@@ -508,11 +631,13 @@ $('tokCopy').onclick = () => copyText(JSON.stringify(tokens), $('tokCopy'));
 addEventListener('pointerdown', unlockAudio);
 addEventListener('pagehide', () => { if (rec && !over && chess.history().length) save(); });
 loadSounds().catch((e) => console.error('sounds', e));
-status('Waking the bot…');
-botReady.catch((e) => status(`Bot failed to load: ${e}`));
+botReady.catch((e) => slip(`The bot failed to load: ${e}`, 8000));
+renderHome();
 scene.ready.then(async () => {
   await migrate().catch((e) => console.error('migrate', e));
   const id = localStorage.getItem('fireside.current'), r = id ? await getGame(id).catch(() => undefined) : undefined;
-  if (r && r.result === '*' && !r.how && r.pgn) await resume(r); else newGame();
-}).catch((e: unknown) => status(`The board failed to load: ${e}`));
-if (import.meta.env.DEV) Object.assign(window, { __fc: { chess: () => chess, scene, newGame, undo, hint, rec: () => rec, openReview, allGames, state: () => ({ busy, over, you, mode, viewer, turning, premove, clock }) } });
+  if (r && r.result === '*' && !r.how && r.pgn) await resume(r, false);
+  else { scene.reset(); scene.setSide(colorSel.value === 'b' ? 'b' : 'w'); }
+  renderHome();
+}).catch((e: unknown) => slip(`The board failed to load: ${e}`, 8000));
+if (import.meta.env.DEV) Object.assign(window, { __fc: { chess: () => chess, scene, newGame, goAway, slip, undo, hint, rec: () => rec, openReview, allGames, state: () => ({ busy, over, you, mode, viewer, turning, premove, clock }) } });

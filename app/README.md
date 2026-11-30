@@ -1,6 +1,6 @@
 # Fireside Chess
 
-The app: play the bot or pass and play, with undo and hints in untimed games, premoves in timed bot games, and every game saved on the device. It started as the feel prototype (Plan 1) and gained core play in step 1 (Plan 5, [../docs/PLANS.md](../docs/PLANS.md)).
+The app opens on Home, the study: pick a side, level and clock on the invitation card and **take your seat**, or resume, switch to pass and play, or open Insights and saved games from the book spines. Play the bot or pass and play, with undo and hints in untimed games, premoves in timed bot games, and every game saved on the device. It started as the feel prototype (Plan 1) and gained core play in step 1 (Plan 5, [../docs/PLANS.md](../docs/PLANS.md)).
 
 ## Run it
 
@@ -42,14 +42,18 @@ To check shapes before packing, render close-ups with `Blender -b assets-src/stu
 
 | File | What it does |
 | --- | --- |
-| `src/tokens.ts` | Every motion number from the motion spec, in one place. The Tune drawer edits these live. |
+| `src/tokens.ts` | Every motion number from the motion spec, in one place. Settings › Motion tuning edits these live. |
 | `src/motion.ts` | Turns a chess move into a timeline: which piece moves, along which path, for how long, and which sound plays when |
 | `src/scene.ts` | The study (code-built), the Blender board and pieces, timeline playback, drag and tap |
 | `scripts/blender_set.py` | Builds the set in Blender: turned pieces, the scripted knight, the board, baked shading, GLB export |
 | `scripts/blender_room.py` | Bakes the lamp, window, fire and HDRI light onto the desk and leather, with the board's and books' shadows |
 | `src/sound.ts` | The v0.1 sounds from `../sounds/mp3`, timed to the moment a piece touches the board |
 | `src/bot.ts`, `src/maia.worker.ts` | The 8 levels: Maia3 for levels 1–6 (always sampled), a Stockfish mistake check at levels 4–6, Stockfish for levels 7–8 |
-| `src/main.ts` | Game flow for bot and pass and play, clock, undo, hints, premoves, resume, end card and "felt human" rating, Tune drawer, export and import |
+| `src/main.ts` | Home and its invitation card, the game rails, game flow for bot and pass and play, clock, undo, hints, premoves, resume, the letters (end, resign, promotion, settings), export and import |
+| `src/tokens.css`, `src/style.css` | The Study Desk UI kit: every colour, type, space and easing token, and the desk objects built from them (fonts self-hosted from Fontsource, OFL) |
+| `src/ink.ts` | Hand-drawn ink rings and underlines that mark a choice |
+| `scripts/textures-2d.mjs`, `src/ui/` | Bakes the leather, cloth and paper grain into small WebP tiles (needs `cwebp`) |
+| `kit.html` | Dev only (`/kit.html` on the dev server): every kit component in every state |
 | `src/record.ts` | The saved game record, PGN with clock times, undo depth, game result |
 | `src/store.ts` | Saved games in IndexedDB |
 | `src/review.ts` | Review maths: win % lost, move labels, accuracy, eval text |
@@ -62,9 +66,9 @@ To check shapes before packing, render close-ups with `Blender -b assets-src/stu
 
 ## Collecting feedback
 
-After each game, the end card asks how human the bot felt (1–5) and for a note. Answers are saved with the game on the phone. **Copy all results** copies every saved game (PGN, level, rating, note, current motion values) to paste back into the chat. **Export games** in the Tune drawer downloads the same games as a backup file, and **Import** reads one back.
+After each game, the end card asks how human the bot felt (1–5) and for a note. Answers are saved with the game on the phone. **Copy all results** copies every saved game (PGN, level, rating, note, current motion values) to paste back into the chat. **Export games** in Settings (the gear on Home) downloads the same games as a backup file, and **Import** reads one back.
 
-**Games** (top rail, or **Review** on the end card) lists finished games. Opening one replays it on the board with an eval bar and a mark on every move; on a mistake or blunder the better move is drawn as an arrow. Arrow keys, Home and End step through it.
+**Saved games** (a book spine on Home, or **Review** on the end card) lists finished games. Opening one replays it on the board with an eval bar and a mark on every move; on a mistake or blunder the better move is drawn as an arrow. Arrow keys, Home and End step through it.
 
 **Insights** shows stats over your last 20 analysed games (10 moves or more) with an accuracy graph and a style line, and analyses any finished game that isn't yet while it's open. **Practice** sets up positions from your own mistakes and missed winning moves; review has a **Practise this** button on those moves.
 

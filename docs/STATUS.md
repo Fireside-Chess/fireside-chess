@@ -15,7 +15,7 @@ Planning and design are done. The feel prototype is built in [`../app/`](../app/
 | [maia3-test-findings.md](maia3-test-findings.md) | Maia3 speed and strength test, changes to the level plan |
 | [online-play.md](online-play.md) | Online invite games on Cloudflare Durable Objects |
 | [3d-assets-plan.md](3d-assets-plan.md) | High-res 3D board and pieces plan |
-| [PLANS.md](PLANS.md) | The four plans approved on 29 Nov and their progress |
+| [PLANS.md](PLANS.md) | Every approved plan and its progress |
 
 ## Approved decisions
 
@@ -40,7 +40,8 @@ Planning and design are done. The feel prototype is built in [`../app/`](../app/
 4. **Step 1, core play: built** (Plan 5 in [PLANS.md](PLANS.md)): pass and play with the turning camera, undo and hints in untimed games, premoves, and games saved on the device with resume and file backup.
 5. **Step 2, review: built** (Plan 6 in [PLANS.md](PLANS.md)): games are analysed in the background after they end, and a Games list opens any of them for replay with an eval bar, move marks, accuracy and the better move on mistakes.
 6. **Step 3, insights, tips and Practice: built** (Plan 7 in [PLANS.md](PLANS.md)): stats over the last 20 games, the 24 tips with their picking rules, the review tip, opening names, and Practice from your own mistakes.
-7. Next: the Study Desk UI kit, then phone polish (PWA, offline, ambience, calm motion).
+7. **Step 4a, Study Desk UI kit: built** (Plan 8 in [PLANS.md](PLANS.md)): tokens, self-hosted fonts and baked textures, a new Home screen (invitation card, book spines), the game rails with medallions, clocks, scoresheet and plaques, and letter dialogs.
+8. Next: step 4b (Review, Insights, Practice, settings as desk objects, keyboard play), then phone polish (PWA, offline, ambience, calm motion).
 
 ## Other files in this repo
 

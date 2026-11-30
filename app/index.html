@@ -3,46 +3,119 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#120a06">
+  <meta name="theme-color" content="#2a0d0b">
   <title>Fireside Chess</title>
   <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./src/tokens.css">
   <link rel="stylesheet" href="./src/style.css">
 </head>
-<body>
+<body class="home">
   <div id="stage"></div>
 
-  <div class="top">
-  <header class="rail">
-    <label>Play <select id="mode"><option value="bot">Bot</option><option value="pass">Pass and play</option></select></label>
-    <label id="levelLabel">Bot <select id="level"></select></label>
-    <label id="colorLabel">You play <select id="color"><option value="w">White</option><option value="b">Black</option><option value="r">Either</option></select></label>
-    <label id="ownerLabel" hidden>Which side are you? <select id="owner"><option value="w">White</option><option value="b">Black</option><option value="n">Neither</option></select></label>
-    <label>Clock <select id="time">
-      <option value="0">Untimed</option><option value="180+2">3+2</option><option value="300+0">5+0</option><option value="600+0" selected>10+0</option>
-    </select></label>
-    <button id="new">New game</button>
-    <button id="undo" hidden>Undo</button>
-    <button id="hint" hidden>Hint</button>
-    <button id="resign">Resign</button>
-    <button id="gamesBtn">Games</button>
-    <button id="insightsBtn">Insights</button>
-    <button id="tuneBtn" aria-expanded="false" aria-controls="tune">Tune</button>
-  </header>
-  <div class="clock" id="clockTop" hidden></div>
-    <aside id="tune" hidden>
-      <h2>Motion tuning</h2>
-      <label>Move speed <select id="speed"></select></label>
-      <label class="check"><input type="checkbox" id="autoQueen"> Always promote to a queen</label>
-      <label>Pass-and-play camera <select id="camMode"><option value="turn">Turn camera</option><option value="fast">Fast turn</option><option value="fixed">Fixed view</option></select></label>
-      <div id="sliders"></div>
-      <div class="row"><button id="tokReset">Reset to spec</button><button id="tokCopy">Copy values</button></div>
-      <h2>Saved games</h2>
-      <div class="row"><button id="export">Export games</button><label class="file">Import<input type="file" id="importFile" accept=".json,application/json"></label></div>
-      <p class="hint" id="dataMsg" role="status"></p>
-    </aside>
-  </div>
-  <div class="clock" id="clockBottom" hidden></div>
+  <!-- Home: the study. The board above, the invitation card and the book spines below. -->
+  <main id="home" class="panel" aria-labelledby="greetTitle">
+    <header class="homeBar">
+      <span class="crest" aria-hidden="true"><span>F</span></span>
+      <span class="appname">fireside chess</span>
+      <button class="glass round" id="settingsBtn" type="button" aria-label="Settings">
+        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M12 2l1.6 3.2 3.4-1 .4 3.6 3.4 1.2-1.9 3 1.9 3-3.4 1.2-.4 3.6-3.4-1L12 22l-1.6-3.2-3.4 1-.4-3.6-3.4-1.2 1.9-3-1.9-3 3.4-1.2.4-3.6 3.4 1zM12 9a3 3 0 100 6 3 3 0 000-6z"/></svg>
+      </button>
+    </header>
+    <div class="homeBody">
+      <hgroup class="greet">
+        <p id="greetWhen">good evening</p>
+        <h1 id="greetTitle">The fire is lit<i>.</i></h1>
+      </hgroup>
+
+      <form id="invite" class="invite">
+        <div class="cardFace">
+          <p class="cardHead"><span id="inviteKind">an evening game</span><span id="inviteNote"></span></p>
+          <h2 id="inviteTitle"></h2>
+          <div class="flourish" aria-hidden="true"></div>
+          <div class="inkRow" id="sideRow" role="radiogroup" aria-label="Your side" data-mark="line">
+            <span class="rowLabel" aria-hidden="true">side</span>
+            <label><input type="radio" name="side" value="w"><span>white</span></label>
+            <label><input type="radio" name="side" value="b"><span>black</span></label>
+            <label><input type="radio" name="side" value="r"><span>either</span></label>
+          </div>
+          <div class="inkRow" id="ownerRow" role="radiogroup" aria-label="Which side are you?" data-mark="line" hidden>
+            <span class="rowLabel" aria-hidden="true">you are</span>
+            <label><input type="radio" name="owner" value="w"><span>white</span></label>
+            <label><input type="radio" name="owner" value="b"><span>black</span></label>
+            <label><input type="radio" name="owner" value="n"><span>neither</span></label>
+          </div>
+          <div class="inkRow" id="levelRow" role="radiogroup" aria-label="Bot level" data-mark="ring">
+            <span class="rowLabel" aria-hidden="true">level</span>
+          </div>
+          <div class="inkRow" id="clockRow" role="radiogroup" aria-label="Clock" data-mark="line">
+            <span class="rowLabel" aria-hidden="true">clock</span>
+            <label><input type="radio" name="clock" value="180+2"><span>3 + 2</span></label>
+            <label><input type="radio" name="clock" value="300+0"><span>5 min</span></label>
+            <label><input type="radio" name="clock" value="600+0"><span>10 min</span></label>
+            <label><input type="radio" name="clock" value="0"><span>untimed</span></label>
+          </div>
+          <button class="brass cta" id="seat" type="submit">take your seat</button>
+        </div>
+      </form>
+
+      <nav class="spines" aria-label="The shelf">
+        <button class="spine oxblood" id="resumeSpine" type="button" hidden><b>resume</b><i id="resumeNote"></i></button>
+        <button class="spine navy" id="modeSpine" type="button"><b id="modeTitle">pass and play</b><i id="modeNote">two players, one phone</i></button>
+        <button class="spine hunter" id="insightsBtn" type="button"><b>insights</b><i id="insightsNote">your ledger</i></button>
+        <button class="spine oxblood" id="gamesBtn" type="button"><b>saved games</b><i id="gamesNote"></i></button>
+      </nav>
+    </div>
+  </main>
+
+  <!-- Game: leather rails around the board (a side panel on wide screens). -->
+  <section id="game" class="panel" aria-label="Game">
+    <header class="rail railTop">
+      <div class="railBar">
+        <button class="glass round" id="backHome" type="button" aria-label="Back to the study">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M15 4l-8 8 8 8"/></svg>
+        </button>
+        <p class="glass nameplate" id="nameplate"></p>
+        <button class="glass round" id="soundBtn" type="button" aria-label="Sound" aria-pressed="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v1.5"/><path d="M6.5 16V11a5.5 5.5 0 0111 0v5l1.5 2H5z"/><path d="M10 20.5a2 2 0 004 0"/></svg>
+        </button>
+      </div>
+      <div class="player" id="pTop">
+        <span class="medal"><span class="disc"></span></span>
+        <div class="who"><span class="name"></span><span class="sub"><span class="lamp"></span><span class="state"></span></span></div>
+        <span class="mat"></span>
+        <div class="clock" id="clockTop" hidden><span class="dial"></span></div>
+      </div>
+    </header>
+
+    <div id="sheet" class="paper" aria-label="Scoresheet"><ol id="sheetRows"></ol></div>
+
+    <footer class="rail railBottom">
+      <div class="player" id="pBottom">
+        <span class="medal"><span class="disc"></span></span>
+        <div class="who"><span class="name"></span><span class="sub"><span class="lamp"></span><span class="state"></span></span></div>
+        <span class="mat"></span>
+        <div class="clock" id="clockBottom" hidden><span class="dial"></span></div>
+      </div>
+      <button class="strip paper" id="strip" type="button" aria-expanded="false" aria-controls="sheet"><span class="rowLabel">moves</span><span id="stripMoves"></span></button>
+      <div class="plaques">
+        <button class="glass plaque" id="undo" type="button" hidden>
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M8 8H15a5 5 0 010 10H9"/><path d="M8 4.5L4.5 8 8 11.5z" fill="currentColor"/></svg>
+          <span>undo</span>
+        </button>
+        <button class="glass plaque" id="hint" type="button" hidden>
+          <svg width="24" height="26" viewBox="0 0 24 26" aria-hidden="true"><path d="M12 1.5c2.3 2.8 3.2 4.6 3.2 6.1A3.2 3.2 0 0112 10.8a3.2 3.2 0 01-3.2-3.2c0-1.5.9-3.3 3.2-6.1z" fill="currentColor"/><rect x="9.6" y="12" width="4.8" height="8" rx=".6" fill="currentColor"/><path d="M5 21.2h14l-1.6 2.6H6.6z" fill="currentColor"/></svg>
+          <span>hint</span>
+        </button>
+        <button class="glass plaque" id="resign" type="button">
+          <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2.5" width="1.8" height="19.5" rx=".6" fill="currentColor"/><path d="M6.8 4.2c3-1.6 5.6 1.4 8.6 0s3.6-.8 4.6-.4v8.6c-1-.4-2.4-.8-4.6.4s-5.6-1.6-8.6 0z" fill="currentColor"/><path d="M3 22h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+          <span>resign</span>
+        </button>
+      </div>
+    </footer>
+  </section>
+
   <p id="status" role="status" aria-live="polite"></p>
+  <p id="slip" class="paper" role="status" aria-live="polite"></p>
 
   <section id="review" hidden aria-label="Game review">
     <p id="rvSummary"></p>
@@ -50,7 +123,7 @@
     <div id="moveList"></div>
     <div class="row">
       <button id="rvStart" aria-label="Start of the game">|&lsaquo;</button><button id="rvPrev" aria-label="Back one move">&lsaquo;</button><button id="rvNext" aria-label="Forward one move">&rsaquo;</button><button id="rvEnd" aria-label="End of the game">&rsaquo;|</button>
-      <button id="rvPractise" hidden>Practise this</button><button id="rvGames">Games</button><button id="rvInsights">Insights</button><button class="backToPlay">Back to play</button>
+      <button id="rvPractise" hidden>Practise this</button><button id="rvGames">Games</button><button id="rvInsights">Insights</button><button class="backHome">Back</button>
     </div>
   </section>
   <section id="insights" class="sheet" hidden aria-labelledby="insTitle">
@@ -64,7 +137,7 @@
     <p id="insStyle" class="style"></p>
     <svg id="insGraph" viewBox="0 0 300 90" role="group" aria-label="Accuracy per game, oldest to newest" hidden></svg>
     <table class="ledger"><tbody id="insLedger"></tbody></table>
-    <div class="row"><button id="insPractice">Practice</button><button id="insGames">Games</button><button class="backToPlay">Back to play</button></div>
+    <div class="row"><button id="insPractice">Practice</button><button id="insGames">Games</button><button class="backHome">Back</button></div>
   </section>
 
   <section id="practice" hidden aria-label="Practice">
@@ -72,43 +145,70 @@
     <h2 id="pqTitle"></h2>
     <p id="pqFrom"></p>
     <p id="pqResult" role="status" aria-live="polite"></p>
-    <div class="row"><button id="pqShow">Show answer</button><button id="pqNext">Next</button><button id="pqInsights">Insights</button><button class="backToPlay">Back to play</button></div>
+    <div class="row"><button id="pqShow">Show answer</button><button id="pqNext">Next</button><button id="pqInsights">Insights</button><button class="backHome">Back</button></div>
   </section>
 
   <div id="evalBar" hidden aria-hidden="true"><div id="evalTrack"><div id="evalFill"></div></div><span id="evalText"></span></div>
 
-  <dialog id="games" aria-labelledby="gamesTitle">
+  <!-- Letters: every dialog is a card laid on the desk. -->
+  <dialog id="games" class="letter" aria-labelledby="gamesTitle">
     <form method="dialog">
       <h2 id="gamesTitle">Saved games</h2>
       <ol id="gameList"></ol>
-      <div class="row"><button value="">Close</button></div>
+      <div class="row"><button class="ghost" value="">close</button></div>
     </form>
   </dialog>
 
-
-  <dialog id="promo" aria-label="Promote to">
-    <form method="dialog" class="promo">
-      <button value="q" autofocus>♛ Queen</button><button value="r">♜ Rook</button><button value="b">♝ Bishop</button><button value="n">♞ Knight</button>
-    </form>
-  </dialog>
-
-  <dialog id="end">
+  <dialog id="settings" class="letter" aria-labelledby="settingsTitle">
     <form method="dialog">
+      <h2 id="settingsTitle">Settings</h2>
+      <label class="check"><input type="checkbox" id="autoQueen"> Always promote to a queen</label>
+      <label>Pass-and-play camera <select id="camMode"><option value="turn">Turn camera</option><option value="fast">Fast turn</option><option value="fixed">Fixed view</option></select></label>
+      <label>Move speed <select id="speed"></select></label>
+      <h3>Saved games</h3>
+      <div class="row"><button class="ghost" type="button" id="export">export games</button><label class="file ghost">import<input type="file" id="importFile" accept=".json,application/json"></label></div>
+      <p class="hint" id="dataMsg" role="status"></p>
+      <details><summary>Motion tuning</summary>
+        <div id="sliders"></div>
+        <div class="row"><button class="ghost" type="button" id="tokReset">reset to spec</button><button class="ghost" type="button" id="tokCopy">copy values</button></div>
+      </details>
+      <div class="row"><button class="brass" value="">done</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="resignAsk" class="letter" aria-labelledby="resignTitle">
+    <form method="dialog">
+      <h2 id="resignTitle">Resign this game?</h2>
+      <p>The game is saved as a loss and you can review it.</p>
+      <div class="row"><button class="brass" value="yes">resign</button><button class="ghost" value="" autofocus>keep playing</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="promo" class="letter tray" aria-label="Promote to">
+    <form method="dialog" class="promo">
+      <button class="glass" value="q" autofocus aria-label="Queen">♛</button><button class="glass" value="r" aria-label="Rook">♜</button><button class="glass" value="b" aria-label="Bishop">♝</button><button class="glass" value="n" aria-label="Knight">♞</button>
+    </form>
+  </dialog>
+
+  <dialog id="end" class="letter" aria-labelledby="endTitle">
+    <form method="dialog">
+      <span class="seal" id="endSeal" aria-hidden="true"></span>
       <h2 id="endTitle"></h2>
       <p id="endSub"></p>
       <fieldset id="feltSet">
         <legend>How human did the bot feel?</legend>
-        <div class="stars">
-          <label><input type="radio" name="felt" value="1">1</label><label><input type="radio" name="felt" value="2">2</label><label><input type="radio" name="felt" value="3">3</label><label><input type="radio" name="felt" value="4">4</label><label><input type="radio" name="felt" value="5">5</label>
+        <div class="inkRow stars" id="feltRow" role="radiogroup" aria-label="1 is clearly a machine, 5 could have been a person" data-mark="ring">
+          <label><input type="radio" name="felt" value="1"><span>1</span></label><label><input type="radio" name="felt" value="2"><span>2</span></label><label><input type="radio" name="felt" value="3"><span>3</span></label><label><input type="radio" name="felt" value="4"><span>4</span></label><label><input type="radio" name="felt" value="5"><span>5</span></label>
         </div>
         <p class="hint">1 = clearly a machine, 5 = could have been a person</p>
       </fieldset>
-      <label>Anything that felt off? (motion, sound, bot)<textarea id="note" rows="3"></textarea></label>
-      <div class="row"><button value="save" id="save">Save and close</button><button value="review">Review</button><button type="button" id="copyAll">Copy all results</button></div>
+      <label>Anything that felt off? (motion, sound, bot)<textarea id="note" rows="2"></textarea></label>
+      <div class="row"><button class="brass" value="review">review</button><button class="ghost" value="save" id="save">save and close</button><button class="ghost" type="button" id="copyAll">copy all results</button></div>
       <p class="hint" id="savedCount"></p>
     </form>
   </dialog>
 
+  <div id="room" aria-hidden="true"></div>
   <script type="module" src="./src/main.ts"></script>
 </body>
 </html>

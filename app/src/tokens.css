@@ -1,0 +1,64 @@
+/* Study Desk tokens (docs/ui-kit.md "Design tokens"). Components read only these; no raw hex outside this file. */
+
+/* Fonts: self-hosted Latin subsets from Fontsource (OFL-1.1), only the weights the kit uses. */
+@font-face { font-family: 'Cormorant Garamond'; font-weight: 500; font-display: swap; src: url('../node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-500-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Cormorant Garamond'; font-weight: 600; font-display: swap; src: url('../node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-600-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Cormorant Garamond'; font-weight: 700; font-display: swap; src: url('../node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-700-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Cormorant Garamond'; font-weight: 500; font-style: italic; font-display: swap; src: url('../node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-500-italic.woff2') format('woff2'); }
+@font-face { font-family: 'Cormorant Garamond'; font-weight: 600; font-style: italic; font-display: swap; src: url('../node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-600-italic.woff2') format('woff2'); }
+@font-face { font-family: 'Cormorant SC'; font-weight: 600; font-display: swap; src: url('../node_modules/@fontsource/cormorant-sc/files/cormorant-sc-latin-600-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Cormorant SC'; font-weight: 700; font-display: swap; src: url('../node_modules/@fontsource/cormorant-sc/files/cormorant-sc-latin-700-normal.woff2') format('woff2'); }
+@font-face { font-family: 'EB Garamond'; font-weight: 400; font-display: swap; src: url('../node_modules/@fontsource/eb-garamond/files/eb-garamond-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'EB Garamond'; font-weight: 400; font-style: italic; font-display: swap; src: url('../node_modules/@fontsource/eb-garamond/files/eb-garamond-latin-400-italic.woff2') format('woff2'); }
+@font-face { font-family: 'Bodoni Moda'; font-weight: 500; font-display: swap; src: url('../node_modules/@fontsource/bodoni-moda/files/bodoni-moda-latin-500-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Bodoni Moda'; font-weight: 600; font-display: swap; src: url('../node_modules/@fontsource/bodoni-moda/files/bodoni-moda-latin-600-normal.woff2') format('woff2'); }
+
+:root {
+  color-scheme: dark;
+  /* Colour */
+  --leather-oxblood: #4a1714; --leather-oxblood-deep: #2a0d0b; --leather-desk: #1f3527; --wood-mahogany: #3b150b;
+  --brass-hi: #f6dfa6; --brass: #c99a4c; --brass-lo: #a9793a; --brass-shadow: #7a5424; --brass-engrave: #3a220c;
+  --brass-plate: #e6c887; --brass-plate-mid: #cda563; --brass-plate-lo: #b88e4c; /* satin plate stops (Kit sheet) */
+  --gilt-line: rgba(214, 170, 90, .55); --gilt-line-soft: rgba(214, 170, 90, .35);
+  --card: #efe2c6; --card-hi: #fbf4e4; --enamel: #fffaf0; --enamel-lo: #e8d8b6;
+  --ink: #2a1a0e; --ink-oxblood: #7a3b26; --ink-red: #8b2a1d; --ink-sepia: #6b4a2e; --ink-rule: rgba(150, 60, 40, .28);
+  --parchment: #f3e6cf; --parchment-dim: #d1b48a; --gilt-text: #e2bd74; --glass-text: #ebcf94;
+  --lamp-glow: #f2b33d; --lamp-hi: #fff3c4; --lamp-lo: #9a5a0a; --lamp-text: #f2c46b;
+  --cloth-oxblood: #5a1a17; --cloth-navy: #16324a; --cloth-hunter: #2c4a2e;
+  --bone: #fff7e8; --bone-lo: #dcc49c; --ebony: #3b2518; --ebony-lo: #0f0805;
+  --wax-hi: #c0473a; --wax: #9b2a1e; --wax-lo: #5e140c;
+  --window-cool: rgba(150, 175, 235, .10); --fire-warm: rgba(255, 120, 40, .14);
+  --night: #120a06;
+  /* Amber glass over leather (Kit sheet): a warm tint, a brass hairline, a soft glow from below */
+  --glass-fill: linear-gradient(180deg, rgba(255, 231, 190, .15), rgba(255, 214, 150, .05));
+  --glass-edge: inset 0 1px 0 rgba(255, 244, 222, .4), inset 0 0 0 1px rgba(226, 189, 116, .45), inset 0 -12px 18px -14px rgba(255, 196, 120, .4), 0 12px 26px -12px rgba(0, 0, 0, .75);
+  --brass-edge: inset 0 1px 0 rgba(255, 250, 230, .75), inset 0 0 0 .5px rgba(90, 55, 15, .4), 0 10px 22px -8px rgba(0, 0, 0, .6);
+  --engrave-light: 0 1px 0 rgba(255, 240, 200, .6);
+  --dim: rgba(0, 0, 0, .45);
+
+  /* Materials: baked grain (scripts/textures-2d.mjs) tinted over a base colour */
+  --grain-leather: url('./ui/leather.webp'); --grain-cloth: url('./ui/cloth.webp'); --grain-paper: url('./ui/paper.webp');
+
+  /* Type */
+  --font-display: 'Cormorant Garamond', Georgia, serif;
+  --font-label: 'Cormorant SC', 'Cormorant Garamond', Georgia, serif;
+  --font-body: 'EB Garamond', Georgia, serif;
+  --font-clock: 'Bodoni Moda', Georgia, serif;
+  --size-display: 42px; --size-title: 27px; --size-name: 22px; --size-label: 13px; --size-cta: 18px; --size-move: 19px; --size-body: 17px;
+  --size-clock: 32px; --size-clock-wait: 28px;
+  --track-label: .12em; --track-cta: .18em;
+
+  /* Space, depth */
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 20px; --s6: 24px; --s7: 32px; --s8: 44px;
+  --gutter: 16px; --touch: 44px;
+  --lift-1: 0 2px 4px rgba(0, 0, 0, .6); --lift-2: 0 3px 8px rgba(0, 0, 0, .6); --lift-3: 0 14px 30px rgba(0, 0, 0, .6);
+  --contact: 0 1px 2px rgba(0, 0, 0, .45);
+
+  /* Motion */
+  --ease-settle: cubic-bezier(.2, .8, .2, 1); --ease-lift: cubic-bezier(.4, 0, .6, 1);
+  --ease-press: cubic-bezier(.3, 0, .2, 1); --ease-ink: cubic-bezier(.45, .05, .25, 1);
+}
+@media (min-width: 1024px) {
+  :root { --size-display: 56px; --size-title: 32px; --size-name: 24px; --size-label: 14px; --size-move: 20px; --size-body: 18px;
+    --size-clock: 40px; --size-clock-wait: 34px; --gutter: 32px; }
+}

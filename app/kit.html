@@ -1,0 +1,91 @@
+<!doctype html>
+<!-- The Kit page (dev only: npm run dev, then /kit.html). Every 4a component in every state, for a side-by-side check
+     with the mockup Kit sheet. Uses the app's own tokens and styles; the build leaves it out. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fireside Chess · Kit</title>
+  <link rel="stylesheet" href="./src/tokens.css">
+  <link rel="stylesheet" href="./src/style.css">
+  <style>
+    html, body { overflow: auto; height: auto; }
+    body { background: var(--grain-leather) 0 0 / 256px, var(--leather-oxblood); background-blend-mode: overlay; padding: 32px; }
+    h1 { font: 500 var(--size-display)/1 var(--font-display); margin-bottom: 8px; }
+    h2 { font: 700 14px/1 var(--font-label); letter-spacing: .16em; color: var(--parchment-dim); margin: 36px 0 14px; }
+    .shelf { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-end; }
+    .shelf > figure { margin: 0; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+    figcaption { font: italic 500 14px/1 var(--font-display); color: var(--parchment-dim); }
+    .is-pressed { transform: translateY(1px); filter: brightness(.94); }
+    .is-focus { outline: 2px solid var(--gilt-text); outline-offset: 3px; }
+    .w390 { width: 358px; }
+    .letterDemo { position: relative; width: 340px; padding: 20px; color: var(--ink); border-radius: 4px;
+      background: var(--grain-paper) 0 0 / 256px, radial-gradient(ellipse at 50% 0%, var(--card-hi), var(--card) 85%); background-blend-mode: soft-light, normal; box-shadow: var(--lift-3); }
+    .letterDemo h2 { all: unset; display: block; font: 600 var(--size-title)/1.1 var(--font-display); }
+    #slip { position: static; opacity: 1; transform: none; }
+    .shelf .strip { display: flex; }
+  </style>
+</head>
+<body>
+  <h1>The study kit</h1>
+  <p style="color: var(--parchment-dim); font-style: italic">Step 4a components. Compare with the Kit sheet on the mockup canvas.</p>
+
+  <h2>brass and glass</h2>
+  <div class="shelf">
+    <figure><button class="brass cta" style="width: 240px">take your seat</button><figcaption>primary plaque, rest</figcaption></figure>
+    <figure><button class="brass cta is-pressed" style="width: 240px">take your seat</button><figcaption>pressed</figcaption></figure>
+    <figure><button class="brass cta is-focus" style="width: 240px">take your seat</button><figcaption>keyboard focus</figcaption></figure>
+    <figure><button class="brass cta" style="width: 240px" disabled><span>take your seat</span></button><figcaption>disabled (patina)</figcaption></figure>
+  </div>
+  <div class="shelf" style="margin-top: 20px">
+    <figure><button class="glass round" aria-label="Back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 4l-8 8 8 8"/></svg></button><figcaption>glass button</figcaption></figure>
+    <figure><button class="glass round off" id="soundBtn" aria-label="Sound off"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M12 3v1.5"/><path d="M6.5 16V11a5.5 5.5 0 0111 0v5l1.5 2H5z"/><path d="M10 20.5a2 2 0 004 0"/></svg></button><figcaption>toggle off</figcaption></figure>
+    <figure><p class="glass nameplate">level v · 10 min</p><figcaption>nameplate</figcaption></figure>
+    <figure><div class="plaques" style="width: 320px; grid-auto-columns: 74px">
+      <button class="glass plaque"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 8H15a5 5 0 010 10H9"/><path d="M8 4.5L4.5 8 8 11.5z" fill="currentColor"/></svg><span>undo</span></button>
+      <button class="glass plaque is-pressed"><svg width="24" height="26" viewBox="0 0 24 26"><path d="M12 1.5c2.3 2.8 3.2 4.6 3.2 6.1A3.2 3.2 0 0112 10.8a3.2 3.2 0 01-3.2-3.2c0-1.5.9-3.3 3.2-6.1z" fill="currentColor"/><rect x="9.6" y="12" width="4.8" height="8" rx=".6" fill="currentColor"/><path d="M5 21.2h14l-1.6 2.6H6.6z" fill="currentColor"/></svg><span>hint</span></button>
+      <button class="glass plaque" disabled><svg width="24" height="24" viewBox="0 0 24 24"><rect x="5" y="2.5" width="1.8" height="19.5" rx=".6" fill="currentColor"/><path d="M6.8 4.2c3-1.6 5.6 1.4 8.6 0s3.6-.8 4.6-.4v8.6c-1-.4-2.4-.8-4.6.4s-5.6-1.6-8.6 0z" fill="currentColor"/></svg><span>resign</span></button>
+    </div><figcaption>plaques: rest, pressed, disabled</figcaption></figure>
+  </div>
+
+  <h2>players and clocks</h2>
+  <div class="shelf">
+    <figure><div class="player turn w390"><span class="medal w"><span class="disc">♚︎</span></span><div class="who"><span class="name">You</span><span class="sub"><span class="lamp"></span><span>your move</span></span></div><span class="mat">+2</span><div class="clock active"><span class="dial">8:47</span></div></div><figcaption>on turn: lamp, running clock</figcaption></figure>
+    <figure><div class="player w390"><span class="medal b thinking"><span class="disc">♚︎</span></span><div class="who"><span class="name">Club player</span><span class="sub"><span>level v · about 1400</span></span></div><span class="mat"></span><div class="clock"><span class="dial">9:12</span></div></div><figcaption>waiting clock; bot thinking ring</figcaption></figure>
+    <figure><div class="clock active low"><span class="dial">14.3</span></div><figcaption>under 20 s</figcaption></figure>
+    <figure><div class="clock flag"><span class="dial">0.0</span></div><figcaption>flag fall</figcaption></figure>
+  </div>
+
+  <h2>paper and ink</h2>
+  <div class="shelf">
+    <figure><button class="strip paper w390"><span class="rowLabel">moves</span><span id="stripMoves"><span>2. Nf3</span><span>Nc6</span><span>3. Bb5</span><span class="latest">a6</span></span></button><figcaption>scoresheet strip, latest in oxblood</figcaption></figure>
+    <figure><p id="slip" class="paper">Game saved</p><figcaption>paper slip</figcaption></figure>
+  </div>
+  <div class="shelf" style="margin-top: 20px">
+    <figure><form class="invite w390" onsubmit="return false"><div class="cardFace">
+      <p class="cardHead"><span>an evening game</span><span id="inviteNote">about 1400</span></p>
+      <h2 style="all: unset; display: block; font: 600 var(--size-title)/1.1 var(--font-display)">against <i>Club player</i></h2>
+      <div class="flourish"></div>
+      <div class="inkRow" role="radiogroup" aria-label="Bot level" data-mark="ring"><span class="rowLabel">level</span>
+        <label><input type="radio" name="kl"><span>i</span></label><label><input type="radio" name="kl"><span>ii</span></label><label><input type="radio" name="kl"><span>iii</span></label><label><input type="radio" name="kl"><span>iv</span></label><label><input type="radio" name="kl" checked><span>v</span></label><label><input type="radio" name="kl"><span>vi</span></label><label><input type="radio" name="kl"><span>vii</span></label><label><input type="radio" name="kl"><span>viii</span></label></div>
+      <div class="inkRow" role="radiogroup" aria-label="Clock" data-mark="line"><span class="rowLabel">clock</span>
+        <label><input type="radio" name="kc"><span>3 + 2</span></label><label><input type="radio" name="kc"><span>5 min</span></label><label><input type="radio" name="kc" checked><span>10 min</span></label><label><input type="radio" name="kc"><span>untimed</span></label></div>
+      <button class="brass cta">take your seat</button>
+    </div></form><figcaption>invitation card: tap an option to redraw the ink</figcaption></figure>
+    <figure><nav class="spines w390">
+      <button class="spine oxblood"><b>resume</b><i>move 14 · against level v</i></button>
+      <button class="spine navy"><b>pass and play</b><i>two players, one phone</i></button>
+      <button class="spine hunter"><b>insights</b><i>accuracy 79% · 3 tips</i></button>
+      <button class="spine oxblood"><b>saved games</b><i>24 games</i></button>
+    </nav><figcaption>book spines</figcaption></figure>
+    <figure><div class="letterDemo"><span class="seal">1–0</span><h2>You win</h2><p style="margin-top: 8px">Checkmate · Club player bot · 34 moves</p>
+      <div class="row" style="margin-top: 12px"><button class="brass" style="flex: 1">review</button><button class="ghost" style="flex: 1">save and close</button></div></div><figcaption>letter with wax seal</figcaption></figure>
+  </div>
+  <div id="room" aria-hidden="true"></div>
+  <script type="module">
+    import { inkRow, mark } from './src/ink.ts';
+    document.querySelectorAll('.inkRow').forEach(inkRow);
+    mark(document.querySelector('#stripMoves .latest'), 'line', false);
+  </script>
+</body>
+</html>

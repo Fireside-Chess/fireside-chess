@@ -290,3 +290,77 @@ Checked in the browser with the 24 test games: three tips show (Loose moved piec
 Shortcuts:
 - Tip scores are rough costs, good enough to rank three tips.
 - Insights recomputes every game's facts each time it opens; cache per game if it gets slow past a few hundred games.
+
+## Plan 8 · Step 4, the Study Desk UI kit
+
+**Goal:** replace the plain controls with the desk objects from [ui-kit.md](ui-kit.md) and the approved mockups (Home, Game, Review, Insights and the Kit sheet). The look changes; play, review and coaching keep working as they do now. Built in two commits, 4a then 4b.
+
+**How:** plain TypeScript and CSS, as now. Native `button`, `dialog` and radio inputs give the behaviour, and CSS transitions give the motion. No React, React Aria or GSAP: the app was never React, and the PRD already says native elements supply the behaviour. Where the mockups and ui-kit.md differ, the mockups win: everyday controls over leather are amber glass with a brass hairline, as on the Kit sheet, and solid satin brass is kept for main actions (take your seat, show best move).
+
+**Needs your OK:**
+- **Fonts (download):** Cormorant Garamond, Cormorant SC, EB Garamond and Bodoni Moda from Fontsource on npm (SIL Open Font License), Latin only and just the weights used, about 400 KB. They're bundled with the app so it works offline.
+- **Textures (no download):** a script bakes the mockups' own leather, cloth and paper grain into small tileable WebP files, under 120 KB each, as the kit's build notes say. Real CC0 scans can replace them later if they look flat.
+
+### 4a · Foundation, Home and Game
+
+| Area | Behaviour |
+| --- | --- |
+| Tokens | `src/tokens.css` holds every colour, type, space, depth and easing token from the kit; components use only tokens. Shared states for every control: pressed (1 px down, 90 ms down and 140 ms up), keyboard focus (a gilt rule outside the object), disabled (patina) |
+| Room light | A cool window wash from the left and a warm fire edge from the right that flickers over 3.1 s. It holds still with reduced motion |
+| Ink marks | Hand-drawn SVG rings and underlines, three variants of each, drawn on in 220 / 160 ms. Used for every choice |
+| Home (new) | The board at the top, a "good evening" greeting by time of day and "The fire is lit." The invitation card: opponent name ("against *Club player*"), a side row, a level row i–viii ringed in red ink, a clock row underlined, and a brass **take your seat** plaque. Book spines below: **resume** (only when a game is in progress: "move 14 · against level v"), **pass and play** (the card switches to "which side are you?"), **insights** ("accuracy 79% · 3 tips") and **saved games**. A brass button opens settings |
+| Game, phone | Top rail with a back button to Home, a nameplate ("club player · level v · 10 min") and a sound toggle, then the opponent's medallion, name, level line and clock. Bottom rail with your medallion, name, turn lamp with "your move", and clock. Below that a scoresheet strip with the last 4 half-moves (latest in oxblood, underlined; tap opens the full sheet) and plaques for undo, hint and resign. The 3D board fills the space between the rails and refits itself |
+| Game details | Clocks in brass bezels: running gets a halo and a pressed top button; under 20 s the digits turn red and tenths show; a flag drops on time loss. A lamp-light ring circles the bot's medallion while it thinks. Material count (+2) in italic beside each name. In pass and play the rails swap with the turning camera |
+| Tablet and desktop | Tablet: the phone layout, centred. Desktop and phone landscape: board on the left, a 380 px leather panel on the right (300 px in landscape) with the opponent at the top, the full scoresheet in two columns in the middle and you at the bottom |
+| Letters and slips | Game end, resign (now asks first) and promotion use the letter dialog; game end gets a wax seal with the result and keeps the "how human" rating. Status lines ("Game saved", import results) become paper slips that slide out for 3 s |
+| Settings, for now | The Tune drawer moves into a card behind the settings button, unchanged inside. 4b turns it into desk objects |
+| Kit page | `kit.html` (dev only) shows every component in every state, for a side-by-side check with the mockup Kit sheet |
+
+Built 30 Nov. `npm test` (44 checks) and the build pass.
+
+Checked in the browser at 390 × 844, 768 × 1024 and 1456 × 827:
+- Home matches the mockup layout, and the ink marks redraw on each choice.
+- A bot game: the bot thinks with its lamp and ring, the clocks run, and the strip and full sheet fill in.
+- Back to Home mid-game, then **resume** puts the game back and the bot replies.
+- An untimed pass-and-play game: undo and hint show, the camera turns, and the rails swap names.
+- Resign asks first; the end letter carries the wax seal.
+- Loss on time: the flag drops, with red tenths.
+- The desktop and tablet layouts, the settings letter and the promotion tray. No console errors.
+
+Fonts are 257 KB in all, and the three textures 47 KB.
+
+Fixed on the way:
+- At game end the running clock lost the time already used. That bug was older than this step.
+- "1 games saved".
+
+Shortcuts:
+- Medallions show a king glyph, not a name; the app has no player names yet.
+- Pieces on the promotion tray are font glyphs, not small renders.
+- Phone landscape uses a 300 px panel that scrolls when it can't fit everything.
+
+### 4b · Review, Insights, Practice, settings and keyboard play
+
+| Area | Behaviour |
+| --- | --- |
+| Review | Header "The post-mortem" with "won · level v · 34 moves" and a back button. Two enamel accuracy gauges (you, opponent). Ribbon tabs: **summary** (ink graph of the game with blunders ringed, tap to jump; counts of best, good, inaccuracies, mistakes, blunders) and **moves** (the full scoresheet with quality marks in the margin). Under the board, a move card: the move, its label, winning chance before → after, one sentence from its motif tag ("Your queen moved and left the knight on e5 undefended."), the better move, and **show best move** / **practise this**. The eval gauge becomes a brass rule with an ivory marker |
+| Insights | The ledger sheet from the mockup: "your last 20 games", the filter as an ink row, accuracy with its trend, the tips as margin notes with a brass clip, a star or red dot and "Try this:". Then the detail: accuracy by phase, time under the clock (timed games only), a Solid-to-Attacking scale under the style line, and openings by colour |
+| Practice | An index card: "card 3 of 12", what to find, "from your game of 12 Nov". Solved gets a red "solved" stamp; a wrong move gets a pencil tick and "not this one" |
+| Saved games | Ledger rows: date, opponent, result, accuracy |
+| Settings | Lever switches (sound, always promote to a queen), a brass volume knob (master, a real slider for screen readers), camera as an ink row (turn, fast turn, fixed), and plaques for export and import. The motion sliders stay behind `?tune` in the address |
+| Keyboard play | Arrow keys move a gilt frame over the board, Enter picks up and places, Escape cancels. Every move is read out in plain words ("white knight to f3, check"). The board is a grid of named squares for screen readers |
+
+**Checks:** `npm test` and the build pass. In the browser, at 390 × 844, 768 × 1024 and 1440 × 900:
+- Every screen side by side with its mockup, on the kit's review checklist.
+- A full game against the bot and a full pass-and-play game.
+- Review, Insights and Practice.
+- A whole game played by keyboard alone.
+- Contrast pairs as in the kit, and no console errors.
+
+**Left for step 5 (phone polish):**
+- The brass click, paper and nib sounds, and the room sounds.
+- Haptics.
+- A larger-text setting.
+- A reduced-motion override.
+- The brass highlight that follows the pointer or the phone's tilt.
+
+**Left until it exists:** the draw plaque and wax seal (there are no draw offers yet). The captured-piece tray, since the 3D board already lines up captured pieces.
