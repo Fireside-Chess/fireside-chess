@@ -243,3 +243,33 @@ Checked in the browser:
 Shortcuts:
 - Jumps replay one move per frame (the scene steps its timelines newest first, so moves can't overlap), so a jump of 80 moves takes about a second.
 - Labels use depth 12; the thresholds are still to tune on the first 50 real games.
+
+---
+
+## Plan 7 · Step 3, insights, tips and Practice
+
+**Goal:** the coaching spec on the device: stats, up to 3 tips, the review tip, and Practice from your own mistakes. Built in two commits, 3a then 3b.
+
+### 3a · Facts, stats, Insights, Practice
+
+| Area | Behaviour |
+| --- | --- |
+| Per-move facts | From the saved analysis and PGN, no new engine runs: phase (spec rules; the book part waits for 3b), time left and spent, tactic chance (best beats second-best by 20 win % or more) with its motif, free material, king exposed, and one motif tag per mistake or blunder |
+| Eligible games | Fully analysed, side known, 10 moves or more, finished. Undo or hint games count for style and results only. Window: last 20, compared with the 20 before (trend arrows once there are 5 or more before and 10 in all) |
+| Stats | Accuracy overall and by phase, errors per game, first serious mistake, leads converted, comebacks, blunder types, winning moves found, free material taken, time stats on timed games, castling, early queen, trades, aggression, length, endgames, score by colour |
+| Insights | **Insights** in the rail: All / Bot / Friend filter, style line, accuracy graph (tap a point to review that game) and the ledger. "Play N more games for your first tips" before 5 games. Finished games not yet analysed are analysed while it's open, with a count |
+| Practice | Your mistakes, blunders and missed winning moves as cards: find the move. The engine's move counts, or any move within 5 win % of it (two depth-12 checks). Solved cards are stamped and go to the back; a wrong move goes back and you try again; Show answer draws the arrow. Review has **Practise this** on those moves. Progress is in `localStorage` |
+
+Built 30 Nov. 37 checks pass (`npm test`: motif tags on real positions, forks and pins, phases, time spent, eligibility, stats, style line, Practice cards and order), and the build type-checks.
+
+Checked in the browser with 24 imported weak-play test games:
+- Insights analysed all 24 in the background (about 90 s on a laptop) and filled the ledger and graph; the Friend filter shows only pass-and-play games.
+- A graph point opens that game in review; **Practise this** shows on your mistakes only and opens that card.
+- A card solved with the engine's move is stamped and saved; a wrong move is undone with "Not this one"; Show answer draws the arrow; the count updates.
+- Back to play resumes the game in progress.
+
+Fixed on the way: an instant step back in review still waited the 180 ms settle, so jumping back 49 moves took 9 s (now 0.8 s); the accuracy graph never showed (SVG has no `.hidden`).
+
+Shortcuts:
+- Motif tags read only the engine's best reply; style thresholds are first guesses against your own opponents.
+- Practice has no spaced repetition: unsolved first, then the longest since solved.

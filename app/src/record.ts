@@ -22,6 +22,9 @@ export type GameRecord = {
   feltHuman?: number | null; note?: string; keptMistakes?: number; speed?: number; // feel-prototype feedback
 };
 
+// The game's moves, verbose, from its PGN.
+export const movesOf = (r: { pgn: string }) => { const g = new Chess(); g.loadPgn(r.pgn); return g.history({ verbose: true }); };
+
 const clk = (ms: number) => {
   const s = Math.max(0, Math.round(ms / 1000));
   return `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;

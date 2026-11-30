@@ -1,0 +1,87 @@
+// The Insights screen (PRD "Insights", coaching-spec "Stats"): a ledger of stats over the last 20 games with
+// trends, an accuracy graph and the style line. Tips join in step 3b.
+import { insights, styleLine, type Filter, type Stats } from './stats.ts';
+import type { GameRecord } from './record.ts';
+import type { Tag } from './facts.ts';
+
+const $ = <E extends HTMLElement>(id: string) => document.getElementById(id) as E;
+const TAGS: Record<Exclude<Tag, 'other'>, string> = {
+  allowed_mate: 'Mates allowed', missed_mate: 'Mates missed', hung_moved_piece: 'Moved piece left loose',
+  hung_left_behind: 'Piece left unguarded', allowed_fork: 'Forks allowed', allowed_pin_skewer: 'Pins and skewers allowed',
+  missed_capture: 'Free material not taken', back_rank: 'Back-rank trouble', king_exposed: 'King opened up',
+};
+const pct = (x: number | null) => (x == null ? '–' : `${Math.round(x * 100)}%`);
+const num = (x: number | null, d = 1) => (x == null ? '–' : x.toFixed(d));
+
+// Up or down ink arrow against the 20 games before, when there are enough of them.
+function trend(now: number | null, before: number | null | undefined, step: number) {
+  if (now == null || before == null || Math.abs(now - before) < step) return '';
+  return now > before ? '↑' : '↓';
+}
+function rows(s: Stats, b: Stats | null): [string, string, string?][] {
+  const out: [string, string, string?][] = [['Games', `${s.games}${s.clean < s.games ? ` (${s.games - s.clean} with undo or hints)` : ''}`]];
+  if (s.accuracy != null) out.push(['Accuracy', String(s.accuracy), trend(s.accuracy, b?.accuracy, 2)]);
+  for (const p of ['opening', 'middlegame', 'endgame'] as const)
+    if (s.phase[p].moves) out.push([`${p[0].toUpperCase()}${p.slice(1)} accuracy`, String(s.phase[p].accuracy), trend(s.phase[p].accuracy, b?.phase[p].accuracy, 2)]);
+  if (s.clean) {
+    out.push(['Inaccuracies per game', num(s.perGame.inaccuracy), trend(s.perGame.inaccuracy, b?.perGame.inaccuracy, 0.2)]);
+    out.push(['Mistakes per game', num(s.perGame.mistake), trend(s.perGame.mistake, b?.perGame.mistake, 0.2)]);
+    out.push(['Blunders per game', num(s.perGame.blunder), trend(s.perGame.blunder, b?.perGame.blunder, 0.2)]);
+  }
+  if (s.firstError != null) out.push(['First serious mistake', `move ${Math.round(s.firstError)}`]);
+  if (s.chances) out.push(['Winning moves found', `${s.found} of ${s.chances}`, trend(s.found / s.chances, b?.chances ? b.found / b.chances : null, 0.1)]);
+  if (s.free) out.push(['Free material taken', `${s.taken} of ${s.free}`]);
+  for (const [t, label] of Object.entries(TAGS)) { const x = s.tags[t as Tag]; if (x) out.push([label, `${x.games} game${x.games === 1 ? '' : 's'}`]); }
+  if (s.leads) out.push(['Winning positions converted', `${s.leads - s.leadLost} of ${s.leads}`]);
+  if (s.comebacks) out.push(['Comebacks from a lost position', String(s.comebacks)]);
+  if (s.time.games) {
+    if (s.time.lowMoves) out.push([`Accuracy under ${s.time.lowThreshold} s`, `${s.time.lowAccuracy} (otherwise ${s.time.normalAccuracy})`]);
+    out.push(['Losses on time', `${s.time.losses} of ${s.losses}`]);
+    out.push(['Time on the first 10 moves', pct(s.time.openingShare)]);
+    if (s.time.mistakes) out.push(['Quick mistakes (under 3 s)', `${s.time.fast} of ${s.time.mistakes}`]);
+  }
+  out.push(['Castling', s.castleAvg == null ? 'not yet' : `move ${Math.round(s.castleAvg)} on average`]);
+  out.push(['Queen out before move 6', pct(s.earlyQueen)]);
+  if (s.white.games) out.push(['Score with White', `${pct(s.white.score)} of ${s.white.games}`]);
+  if (s.black.games) out.push(['Score with Black', `${pct(s.black.score)} of ${s.black.games}`]);
+  out.push(['Average length', `${Math.round(s.length ?? 0)} moves`], ['Games reaching an endgame', pct(s.endgameShare)]);
+  return out;
+}
+
+// Accuracy per game, oldest to newest; tap a point to review that game.
+function graph(games: { r: GameRecord; accuracy: number | null }[], onReview: (r: GameRecord) => void) {
+  const svg = document.getElementById("insGraph")!, pts = games.filter((g) => g.accuracy != null).reverse();
+  svg.textContent = '';
+  svg.toggleAttribute('hidden', pts.length < 2); // SVG elements have no .hidden property
+  const ns = 'http://www.w3.org/2000/svg', x = (k: number) => 10 + (280 * k) / Math.max(1, pts.length - 1), y = (a: number) => 80 - a * 0.7;
+  const line = document.createElementNS(ns, 'polyline');
+  line.setAttribute('points', pts.map((g, k) => `${x(k)},${y(g.accuracy!)}`).join(' '));
+  svg.append(line);
+  pts.forEach((g, k) => {
+    const c = document.createElementNS(ns, 'circle');
+    Object.entries({ cx: x(k), cy: y(g.accuracy!), r: 4, tabindex: 0, role: 'button' }).forEach(([a, v]) => c.setAttribute(a, String(v)));
+    const label = `${new Date(g.r.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}: accuracy ${g.accuracy}. Review this game`;
+    c.setAttribute('aria-label', label);
+    const t = document.createElementNS(ns, 'title'); t.textContent = label; c.append(t);
+    c.addEventListener('click', () => onReview(g.r));
+    c.addEventListener('keydown', (e) => { if ((e as KeyboardEvent).key === 'Enter') onReview(g.r); });
+    svg.append(c);
+  });
+}
+
+export function renderInsights(rs: GameRecord[], filter: Filter, onReview: (r: GameRecord) => void) {
+  const { games, now, before } = insights(rs, filter);
+  $('insNote').textContent = !games.length ? 'Finish an analysed game to see your stats.'
+    : games.length < 5 ? `Play ${5 - games.length} more game${games.length === 4 ? '' : 's'} for your first tips.` : '';
+  $('insStyle').textContent = styleLine(now) ?? '';
+  graph(games, onReview);
+  const tb = $('insLedger');
+  tb.textContent = '';
+  if (!games.length) return;
+  for (const [label, value, arrow] of rows(now, before)) {
+    const tr = document.createElement('tr');
+    tr.append(Object.assign(document.createElement('th'), { scope: 'row', textContent: label }), Object.assign(document.createElement('td'), { textContent: value }),
+      Object.assign(document.createElement('td'), { className: 'trend', textContent: arrow ?? '', ariaLabel: arrow === '↑' ? 'up' : arrow === '↓' ? 'down' : '' }));
+    tb.append(tr);
+  }
+}

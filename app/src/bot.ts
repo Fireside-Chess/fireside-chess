@@ -97,6 +97,8 @@ export async function analysePosition(fen: string) {
   const second = [...r.byMove].filter(([m, v]) => m !== r.best && v.d === top?.d).sort((a, b) => b[1].cp - a[1].cp)[0];
   return { best: r.best, cp: s * (top?.cp ?? 0), cp2: second ? s * second[1].cp : null };
 }
+// Practice: the score of one move from `fen`, from the mover's side, at depth 12.
+export const scoreMove = (fen: string, uci: string) => search(fen, `depth 12 searchmoves ${uci}`).then((r) => r.lines.get(uci) ?? null);
 export const stats = () => ({ level: level.name, keptMistakes: kept });
 
 // Human pace: quick on forced moves and recaptures, slower when the choice is open.

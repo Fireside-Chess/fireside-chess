@@ -51,8 +51,8 @@ dialog fieldset { border: 1px solid #c9b28a; border-radius: 8px; }
 
 
 /* Review: a scoresheet on paper at the top, the eval bar down the left edge. */
-body.reviewing .top, body.reviewing .clock { display: none !important; }
-#review { position: fixed; top: 0; left: 0; right: 0; z-index: 2; padding: max(8px, env(safe-area-inset-top)) 10px 8px;
+body.away .top, body.away .clock { display: none !important; }
+#review, #practice { position: fixed; top: 0; left: 0; right: 0; z-index: 2; padding: max(8px, env(safe-area-inset-top)) 10px 8px;
   background: #f4ead6; color: #2a1408; border-bottom: 1px solid #8a6a35; box-shadow: 0 2px 10px #0008; }
 #rvSummary { margin: 0 0 6px; font-size: 13px; color: #6f5f50; }
 #moveList { display: flex; flex-wrap: wrap; gap: 2px 4px; align-items: baseline; max-height: 22dvh; overflow: auto; }
@@ -71,5 +71,26 @@ body.reviewing .top, body.reviewing .clock { display: none !important; }
 #evalText { font-size: 11px; white-space: nowrap; color: var(--ink); margin-top: 4px; text-shadow: 0 1px 3px #000; }
 #gameList { padding: 0; margin: 0; list-style: none; max-height: 60dvh; overflow: auto; }
 #gameList button { width: 100%; text-align: left; margin: 3px 0; background: #fffaf0; color: #2a1408; font-weight: 400; }
+
+/* Insights: a full sheet of paper; Practice: an index card at the top. */
+.sheet { position: fixed; inset: 0; z-index: 3; overflow: auto; padding: max(12px, env(safe-area-inset-top)) 16px 24px; background: #f4ead6; color: #2a1408; }
+.sheet h2, #practice h2 { margin: 0; color: #4a1612; font-weight: 600; }
+.sheetHead { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sheetHead label { color: #6f5f50; font-size: 13px; display: flex; gap: 6px; align-items: center; }
+.sheetHead select { background: #fffaf0; color: #2a1408; }
+.note { color: #6f5f50; font-size: 13px; margin: 6px 0; }
+.style { font-style: italic; margin: 8px 0; }
+#insGraph { width: 100%; max-width: 520px; height: auto; background: #fffaf0 repeating-linear-gradient(0deg, transparent 0 9px, #e6dac2 9px 10px); border: 1px solid #c9b28a; border-radius: 6px; }
+#insGraph polyline { fill: none; stroke: #8a5a2b; stroke-width: 1.5; }
+#insGraph circle { fill: #4a1612; cursor: pointer; }
+#insGraph circle:focus-visible { outline: none; stroke: #a9803c; stroke-width: 3; }
+.ledger { width: 100%; max-width: 520px; border-collapse: collapse; margin-top: 10px; font-variant-numeric: tabular-nums; }
+.ledger th { text-align: left; font-weight: 400; font-style: italic; padding: 7px 0; border-bottom: 1px dotted #c9b28a; }
+.ledger td { text-align: right; padding: 7px 0 7px 8px; border-bottom: 1px dotted #c9b28a; white-space: nowrap; }
+.ledger .trend { width: 1.5em; color: #8a5a2b; }
+#practice h2 { font-size: 18px; margin-top: 4px; }
+#practice p { margin: 4px 0; }
+#pqResult { min-height: 1.4em; font-weight: 600; }
+#pqResult.stamp { color: #9b2a1e; text-transform: uppercase; letter-spacing: .12em; }
 
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto; } }

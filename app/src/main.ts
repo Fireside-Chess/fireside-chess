@@ -6,9 +6,12 @@ import { planMove, planReturn, reversePlan, premoveTargets, sq as sqVec } from '
 import { tokens, SPEEDS } from './tokens.ts';
 import { loadSounds, play, playCues, unlockAudio, resetGameSounds } from './sound.ts';
 import { LEVELS, ready as botReady, newGame as botNewGame, botMove, stats as botStats, hint as botHint } from './bot.ts';
-import { pgnWithClocks, undoPlies, outcome, validRecords, type Color, type GameRecord, type Mode } from './record.ts';
+import { movesOf, pgnWithClocks, undoPlies, outcome, validRecords, type Color, type GameRecord, type Mode } from './record.ts';
 import { putGame, getGame, allGames } from './store.ts';
 import { createReview, analyse, accuracyOf, live } from './review-screen.ts';
+import { createPractice } from './practice.ts';
+import { renderInsights } from './insights-screen.ts';
+import { practiceCards, type Filter } from './stats.ts';
 
 const $ = <E extends HTMLElement>(id: string) => document.getElementById(id) as E;
 const other = (c: Color): Color => (c === 'w' ? 'b' : 'w');
@@ -23,7 +26,7 @@ const saveTokens = () => localStorage.setItem('fireside.tokens', JSON.stringify(
 // you: your side vs the bot; owner: the device owner's side in pass and play (null = neither);
 // viewer: the side the camera sits behind. epoch changes on new game and undo, so stale awaits drop out.
 let chess = new Chess(), mode: Mode = 'bot', you: Color = 'w', owner: Color | null = 'w', viewer: Color = 'w';
-let epoch = 0, busy = false, over = false, turning = false, resumePaused = false, reviewing = false;
+let epoch = 0, busy = false, over = false, turning = false, resumePaused = false, away = false; // away: on the review, Insights or Practice screen
 let premove: { from: string; to: string } | null = null;
 let rec: GameRecord | null = null;
 const clock = { on: false, ms: { w: 0, b: 0 }, inc: 0, side: null as Color | null, t: 0 };
@@ -35,12 +38,14 @@ const premoving = () => mode === 'bot' && clock.on && chess.turn() !== you;
 
 const scene = createScene($('stage'), {
   canPick: (sq) => {
+    if (practice.on()) return practice.canPick(sq);
     const p = chess.get(sq as any);
-    if (busy || over || turning || reviewing || !p) return false;
+    if (busy || over || turning || away || !p) return false;
     if (mode === 'pass') return p.color === chess.turn();
     return p.color === you && (chess.turn() === you || premoving());
   },
   targets: (sq) => {
+    if (practice.on()) return practice.targets(sq);
     if (!premoving()) return chess.moves({ square: sq as any, verbose: true }).map((m) => ({ to: m.to, capture: !!m.captured }));
     const p = chess.get(sq as any)!;
     return premoveTargets(sq, p.type, p.color).map((to) => ({ to, capture: chess.get(to as any)?.color === other(you) }));
@@ -49,6 +54,7 @@ const scene = createScene($('stage'), {
   onReturn: (from, drag) => { const p = scene.pieceAt(from)!; const plan = planReturn(drag, from, p.type); playCues(plan.cues); scene.playReturn(plan, from); },
   onTapOff: () => { if (premove) { premove = null; scene.setGhost(null); } },
   onMove: async (from, to, how) => {
+    if (practice.on()) return practice.move(from, to, how);
     if (premoving()) { // keep it: the piece goes home and a ghost waits on the target square
       const v = sqVec(from), p = scene.pieceAt(from)!;
       const plan = planReturn(how.drag ?? { x: v.x, y: how.fromY ?? 0, z: v.z }, from, p.type);
@@ -163,7 +169,7 @@ const fmt = (ms: number) => {
   const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
 setInterval(() => {
-  if (!clock.on || reviewing) return;
+  if (!clock.on || away) return;
   const left = (c: Color) => clock.ms[c] - (clock.side === c && !over ? performance.now() - clock.t : 0);
   for (const [el, c] of [[$('clockBottom'), viewer], [$('clockTop'), other(viewer)]] as const) {
     const ms = left(c); el.textContent = fmt(ms);
@@ -269,7 +275,8 @@ async function copyText(text: string, btn: HTMLElement) {
 $('copyAll').onclick = async () => copyText(JSON.stringify({ ua: navigator.userAgent, results: await allGames(), tokens }, null, 1), $('copyAll'));
 
 // ---- Review: the saved-games list, and leaving the game for the review screen and coming back ----
-const review = createReview(scene, status);
+const review = createReview(scene, status, (id) => openPractice(id));
+const practice = createPractice(scene, status, pickPromotion);
 async function showGames() {
   const ol = $('gameList'), games = (await allGames()).filter((g) => g.how || g.result !== '*').sort((a, b) => b.date.localeCompare(a.date));
   ol.textContent = '';
@@ -287,20 +294,51 @@ async function showGames() {
   }
   $<HTMLDialogElement>('games').showModal();
 }
-function openReview(r: GameRecord) {
-  if (busy || turning) return; // let a move or the camera walk finish, so the game is saved as it stands
-  epoch++; reviewing = true; premove = null;
-  scene.setGhost(null); scene.clearSelection();
-  document.body.classList.add('reviewing'); $('review').hidden = false;
-  review.open(r);
+// Leave the game for one of the away screens. The game is saved after every move, so coming back resumes it.
+const PANELS = ['review', 'insights', 'practice'] as const;
+function goAway(panel: (typeof PANELS)[number]) {
+  if (busy || turning) return false; // let a move or the camera walk finish, so the game is saved as it stands
+  epoch++; away = true; premove = null;
+  scene.setGhost(null); scene.clearSelection(); review.close(); practice.close();
+  document.body.classList.add('away');
+  PANELS.forEach((p) => { $(p).hidden = p !== panel; });
+  return true;
 }
-function closeReview() {
-  review.close(); reviewing = false;
-  document.body.classList.remove('reviewing'); $('review').hidden = true;
+function backToPlay() {
+  review.close(); practice.close(); away = false;
+  document.body.classList.remove('away'); PANELS.forEach((p) => { $(p).hidden = true; });
   if (rec && !over && !rec.how && chess.history().length) resume(rec); else newGame();
 }
-$('gamesBtn').onclick = $('rvGames').onclick = showGames;
-$('rvClose').onclick = closeReview;
+function openReview(r: GameRecord) { if (goAway('review')) review.open(r); }
+async function openPractice(first?: string) {
+  if (!goAway('practice')) return;
+  practice.open(practiceCards((await allGames()).map(live)), first);
+}
+const insFilter = $<HTMLSelectElement>('insFilter');
+async function showInsights() {
+  if (!$('insights').hidden || goAway('insights')) renderInsights((await allGames()).map(live), insFilter.value as Filter, openReview);
+  catchUp();
+}
+// Finished games not analysed yet (imported, or the tab closed first) are analysed while Insights is open.
+let catchingUp = false;
+async function catchUp() {
+  if (catchingUp) return;
+  catchingUp = true;
+  const todo = (await allGames()).filter((g) => g.analyse && g.result !== '*' && g.how !== 'abandoned' && (g.analysis?.cp.length ?? 0) <= movesOf(g).length);
+  for (const [k, r] of todo.entries()) {
+    if ($('insights').hidden) break;
+    $('insAnalysing').textContent = `Analysing ${todo.length - k} game${todo.length - k === 1 ? '' : 's'}…`;
+    await analyse(r, () => {}).catch((e) => console.error('analysis', e));
+    if (!$('insights').hidden) renderInsights((await allGames()).map(live), insFilter.value as Filter, openReview);
+  }
+  $('insAnalysing').textContent = '';
+  catchingUp = false;
+}
+insFilter.onchange = showInsights;
+$('gamesBtn').onclick = $('rvGames').onclick = $('insGames').onclick = showGames;
+$('insightsBtn').onclick = $('rvInsights').onclick = $('pqInsights').onclick = showInsights;
+$('insPractice').onclick = () => openPractice();
+document.querySelectorAll<HTMLElement>('.backToPlay').forEach((b) => { b.onclick = backToPlay; });
 
 // ---- Backup: export and import every game as one JSON file ----
 $('export').onclick = async () => {

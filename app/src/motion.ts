@@ -120,7 +120,7 @@ export function reversePlan(p: Plan, k = 0.8): Plan {
     if (s.path === 'slide') cues.push({ at: s.t0, kind: 'slide', vol: 0.7, piece: 'p', len: s.dur });
     if (s.who !== 'promo') cues.push({ at: s.t0 + s.dur, kind: 'place', vol: 0.7, piece: 'p' });
   }
-  const end = Math.max(0, ...segs.map((s) => s.t0 + s.dur)) + T.settleMs * T.speed;
+  const end = Math.max(0, ...segs.map((s) => s.t0 + s.dur)) + (k ? T.settleMs * T.speed : 0); // k = 0: instant, no settle
   return { segs, cues: cues.sort((a, b) => a.at - b.at), contact: end, end };
 }
 

@@ -7,11 +7,11 @@ import { playCues } from './sound.ts';
 import { analysePosition, ready as botReady } from './bot.ts';
 import { putGame } from './store.ts';
 import { moveLabels, accuracy, evalText, winPct, MATE } from './review.ts';
-import type { Color, GameRecord } from './record.ts';
+import { movesOf, type Color, type GameRecord } from './record.ts';
+import { gameFacts } from './facts.ts';
 
 type Scene = ReturnType<typeof createScene>;
 const $ = <E extends HTMLElement>(id: string) => document.getElementById(id) as E;
-export const movesOf = (r: GameRecord) => { const g = new Chess(); g.loadPgn(r.pgn); return g.history({ verbose: true }); };
 const complete = (r: GameRecord, h: Move[]) => (r.analysis?.cp.length ?? 0) > h.length;
 
 // ---- Background analysis: one engine job per position, so a bot game started meanwhile waits at most one ----
@@ -44,7 +44,8 @@ export function accuracyOf(r: GameRecord, side: Color, h = movesOf(r)) {
   return accuracy(h.flatMap((m, i) => (m.color === side && l[i] ? [l[i]!.lost] : [])));
 }
 
-export function createReview(scene: Scene, status: (s: string) => void) {
+export function createReview(scene: Scene, status: (s: string) => void, onPractise: (cardId: string) => void) {
+  let facts: { r: GameRecord; all: ReturnType<typeof gameFacts> } | null = null; // per-move facts of the game on screen, once analysed
   let r: GameRecord | null = null, h: Move[] = [], ply = 0, waiting = 0, q: Promise<unknown> = Promise.resolve();
   const list = $('moveList'), bar = $('evalBar');
   const run = (job: () => Promise<void>) => { waiting++; q = q.then(job).catch((e) => console.error('review', e)).finally(() => waiting--); };
@@ -67,7 +68,7 @@ export function createReview(scene: Scene, status: (s: string) => void) {
       analyse(r, refresh).catch((e) => console.error('analysis', e));
     });
   }
-  function close() { r = null; bar.hidden = true; scene.hideHint(); scene.setCheck(null); }
+  function close() { r = null; bar.hidden = true; $('rvPractise').hidden = true; scene.hideHint(); scene.setCheck(null); }
 
   // Called after each analysed position; redraws only if that game is the one on screen.
   function refresh(rec: GameRecord) { if (rec === r) { mark(); if (!waiting) show(); } }
@@ -77,7 +78,7 @@ export function createReview(scene: Scene, status: (s: string) => void) {
   function go(to: (ply: number) => number) { run(async () => { if (r) { await step(Math.max(0, Math.min(h.length, to(ply))), waiting === 1); show(); } }); }
   async function step(k: number, animate: boolean) {
     animate &&= Math.abs(k - ply) === 1;
-    scene.hideHint(); scene.setCheck(null);
+    scene.hideHint(); scene.setCheck(null); $('rvPractise').hidden = true;
     if (k === 0 && ply > 1) { scene.reset(h[0]?.before); ply = 0; return; }
     // One at a time: the scene steps its timelines newest first, so overlapping instant moves would end in the wrong order.
     while (ply < k) {
@@ -88,7 +89,7 @@ export function createReview(scene: Scene, status: (s: string) => void) {
       await scene.play(plan, m);
     }
     while (ply > k) {
-      const m = h[--ply], plan = reversePlan(planMove(m, { ...scene.lastSlots(), speed: animate ? undefined : 0 }));
+      const m = h[--ply], plan = reversePlan(planMove(m, scene.lastSlots()), animate ? 0.8 : 0);
       if (animate) playCues(plan.cues);
       await scene.undo(plan);
     }
@@ -117,6 +118,13 @@ export function createReview(scene: Scene, status: (s: string) => void) {
     const cp = a?.cp[ply];
     $('evalFill').style.height = `${cp == null ? 50 : winPct(cp)}%`;
     $('evalText').textContent = cp == null ? '…' : evalText(cp);
+    // Your mistakes and missed winning moves are Practice cards (stats.ts practiceCards).
+    if (r.player && complete(r, h) && facts?.r !== r) facts = { r, all: gameFacts(r, h) };
+    const f = ply && facts?.r === r ? facts.all?.[ply - 1] : undefined;
+    const card = f && f.color === r.player && (f.label === 'mistake' || f.label === 'blunder' || (f.chance && !f.found));
+    $('rvPractise').hidden = !card;
+    const cardId = `${r.id}:${ply - 1}`; // fixed now, so a tap during a later step still means this move
+    $('rvPractise').onclick = () => onPractise(cardId);
     if (!ply) { status(h.length ? 'Start of the game' : 'No moves in this game'); return; }
     const m = h[ply - 1], x = a ? moveLabels(a, h)[ply - 1] : null, best = a?.best[ply - 1];
     let text = `${m.before.split(' ')[5]}${m.color === 'w' ? '.' : '…'} ${m.san}`;

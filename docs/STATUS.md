@@ -39,7 +39,8 @@ Planning and design are done. The feel prototype is built in [`../app/`](../app/
 3. Phone checks still open: an iPhone run of the board phone test and the bot speed test.
 4. **Step 1, core play: built** (Plan 5 in [PLANS.md](PLANS.md)): pass and play with the turning camera, undo and hints in untimed games, premoves, and games saved on the device with resume and file backup.
 5. **Step 2, review: built** (Plan 6 in [PLANS.md](PLANS.md)): games are analysed in the background after they end, and a Games list opens any of them for replay with an eval bar, move marks, accuracy and the better move on mistakes.
-6. Next: insights and Practice, then the Study Desk UI kit, then phone polish.
+6. **Step 3a, stats, Insights and Practice: built** (Plan 7 in [PLANS.md](PLANS.md)).
+7. Next: step 3b (tips, the review tip, opening names), then the Study Desk UI kit, then phone polish.
 
 ## Other files in this repo
 

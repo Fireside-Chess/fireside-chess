@@ -25,6 +25,7 @@
     <button id="hint" hidden>Hint</button>
     <button id="resign">Resign</button>
     <button id="gamesBtn">Games</button>
+    <button id="insightsBtn">Insights</button>
     <button id="tuneBtn" aria-expanded="false" aria-controls="tune">Tune</button>
   </header>
   <div class="clock" id="clockTop" hidden></div>
@@ -48,9 +49,30 @@
     <div id="moveList"></div>
     <div class="row">
       <button id="rvStart" aria-label="Start of the game">|&lsaquo;</button><button id="rvPrev" aria-label="Back one move">&lsaquo;</button><button id="rvNext" aria-label="Forward one move">&rsaquo;</button><button id="rvEnd" aria-label="End of the game">&rsaquo;|</button>
-      <button id="rvGames">Games</button><button id="rvClose">Back to play</button>
+      <button id="rvPractise" hidden>Practise this</button><button id="rvGames">Games</button><button id="rvInsights">Insights</button><button class="backToPlay">Back to play</button>
     </div>
   </section>
+  <section id="insights" class="sheet" hidden aria-labelledby="insTitle">
+    <div class="sheetHead">
+      <h2 id="insTitle">Insights</h2>
+      <label>Show <select id="insFilter"><option value="all">All games</option><option value="bot">Bot games</option><option value="pass">Friend games</option></select></label>
+    </div>
+    <p id="insNote" class="note"></p>
+    <p id="insAnalysing" class="note" role="status"></p>
+    <p id="insStyle" class="style"></p>
+    <svg id="insGraph" viewBox="0 0 300 90" role="group" aria-label="Accuracy per game, oldest to newest" hidden></svg>
+    <table class="ledger"><tbody id="insLedger"></tbody></table>
+    <div class="row"><button id="insPractice">Practice</button><button id="insGames">Games</button><button class="backToPlay">Back to play</button></div>
+  </section>
+
+  <section id="practice" hidden aria-label="Practice">
+    <p id="pqCount" class="note"></p>
+    <h2 id="pqTitle"></h2>
+    <p id="pqFrom"></p>
+    <p id="pqResult" role="status" aria-live="polite"></p>
+    <div class="row"><button id="pqShow">Show answer</button><button id="pqNext">Next</button><button id="pqInsights">Insights</button><button class="backToPlay">Back to play</button></div>
+  </section>
+
   <div id="evalBar" hidden aria-hidden="true"><div id="evalTrack"><div id="evalFill"></div></div><span id="evalText"></span></div>
 
   <dialog id="games" aria-labelledby="gamesTitle">

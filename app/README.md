@@ -54,6 +54,9 @@ To check shapes before packing, render close-ups with `Blender -b assets-src/stu
 | `src/store.ts` | Saved games in IndexedDB |
 | `src/review.ts` | Review maths: win % lost, move labels, accuracy, eval text |
 | `src/review-screen.ts` | Background game analysis (Stockfish, depth 12, top 2 lines) and the review screen |
+| `src/facts.ts` | Per-move coaching facts from the analysis: phase, time spent, motif tags, tactic chances |
+| `src/stats.ts` | Stats over the last 20 eligible games, the style line, and Practice cards |
+| `src/insights-screen.ts`, `src/practice.ts` | The Insights screen and Practice |
 
 ## Collecting feedback
 
@@ -61,9 +64,11 @@ After each game, the end card asks how human the bot felt (1–5) and for a note
 
 **Games** (top rail, or **Review** on the end card) lists finished games. Opening one replays it on the board with an eval bar and a mark on every move; on a mistake or blunder the better move is drawn as an arrow. Arrow keys, Home and End step through it.
 
+**Insights** shows stats over your last 20 analysed games (10 moves or more) with an accuracy graph and a style line, and analyses any finished game that isn't yet while it's open. **Practice** sets up positions from your own mistakes and missed winning moves; review has a **Practise this** button on those moves.
+
 ## Not built yet
 
-- Insights, tips and Practice (and the review tip, motif tags and phases they need)
+- Tips, the review tip and opening names (step 3b)
 - The Study Desk UI kit
 - PWA and offline use
 - Fire and rain ambience
