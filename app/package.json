@@ -6,13 +6,14 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && node scripts/sw-build.mjs",
     "test": "node --test src/*.test.ts",
     "model": "python3 scripts/quantize.py",
     "postinstall": "node scripts/copy-engines.mjs",
     "textures": "node scripts/fetch-textures.mjs",
     "set": "node scripts/export-profiles.mjs && /Applications/Blender.app/Contents/MacOS/Blender -b -P scripts/blender_set.py && node scripts/pack-set.mjs",
-    "room": "/Applications/Blender.app/Contents/MacOS/Blender -b assets-src/study-set.blend -P scripts/blender_room.py"
+    "room": "/Applications/Blender.app/Contents/MacOS/Blender -b assets-src/study-set.blend -P scripts/blender_room.py",
+    "icon": "/Applications/Blender.app/Contents/MacOS/Blender -b assets-src/study-set.blend -P scripts/blender_icon.py && for s in 512 192 180 32; do sips -s format png -z $s $s assets-src/icon.png --out public/icons/icon-$s.png; done"
   },
   "dependencies": {
     "@fontsource/bodoni-moda": "^5.3.0",

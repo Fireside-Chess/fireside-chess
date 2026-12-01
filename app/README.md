@@ -14,8 +14,11 @@ npm run dev        # serves on this Mac and on your Wi-Fi
 
 ```sh
 npm test           # motion planner and game record checks
-npm run build      # type-check and build into dist/ (about 34 MB: bot 26 MB, board and pieces 5 MB)
+npm run build      # type-check and build into dist/ (about 34 MB: bot 26 MB, board and pieces 5 MB), then write dist/sw.js
+npx vite preview   # serve the build on :4173 to try it installed and offline
 ```
+
+**Offline:** the built app registers `sw.js`, which stores every file of the build on the first visit (`scripts/sw.js`, filled in by `scripts/sw-build.mjs`). Phones only allow this over HTTPS, so it works from GitHub Pages (`.github/workflows/pages.yml`) or on `localhost`, not from the Wi-Fi address. The dev server never registers it. `npm run icon` re-renders the app icon in Blender.
 
 ## Rebuilding the board and pieces
 

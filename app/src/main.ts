@@ -699,6 +699,19 @@ buildSliders();
 $('tokReset').onclick = () => { Object.assign(tokens, SPEC); saveTokens(); pace.value = '1'; paceInk.redraw(); buildSliders(); };
 $('tokCopy').onclick = () => copyText(JSON.stringify(tokens), $('tokCopy'));
 
+// ---- Offline (built app only): the service worker keeps every file on the device. An update that downloaded
+// last time takes over now, at launch, with one reload and an "Updated" slip; never mid-game.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  if (localStorage.getItem('fireside.updated')) { localStorage.removeItem('fireside.updated'); slip('Updated'); }
+  navigator.serviceWorker.register('./sw.js').then((reg) => {
+    if (!reg.waiting || !navigator.serviceWorker.controller) return;
+    localStorage.setItem('fireside.updated', '1');
+    navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true });
+    reg.waiting.postMessage('skip');
+  }).catch((e) => console.error('offline', e));
+  navigator.storage?.persist?.(); // asks the browser not to clear saved games under storage pressure
+}
+
 // ---- Start: back into the unfinished game if there is one ----
 addEventListener('pointerdown', unlockAudio);
 addEventListener('pagehide', () => { if (rec && !over && chess.history().length) save(); });

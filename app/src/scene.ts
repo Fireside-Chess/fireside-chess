@@ -543,9 +543,14 @@ export function createScene(host: HTMLElement, opts: SceneOpts) {
   }
 
   // ---- Frame loop ----
-  // ponytail: renders every frame; render-on-demand (motion-spec) when battery matters
-  let prev = performance.now();
+  // Render on demand (motion-spec): full rate while anything moves or for 2 s after any touch or scene call,
+  // otherwise 20 fps, just enough for the fire's flicker.
+  let prev = performance.now(), awakeUntil = 0;
+  const wake = (ms = 2000) => { awakeUntil = Math.max(awakeUntil, performance.now() + ms); };
+  for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'wheel'] as const) el.addEventListener(ev, () => wake(), { passive: true });
+  new ResizeObserver(() => wake(500)).observe(host);
   renderer.setAnimationLoop((now: number) => {
+    if (!plays.length && !held && !turning && now > awakeUntil && now - prev < 50) return;
     const dt = Math.min(50, now - prev); prev = now;
     stepPlays(now); stepHeld(now, dt); stepTips(now); stepTurn(now); stepHint(now);
     if (shownTargets.length) { // dots fade in nearest first, 8 ms per square
@@ -574,5 +579,8 @@ export function createScene(host: HTMLElement, opts: SceneOpts) {
     return { x: r.left + (p.x + 1) / 2 * r.width, y: r.top + (1 - p.y) / 2 * r.height };
   };
   const ready = Promise.all([setReady, envReady]);
-  return { ready, reset, setSide, turnTo, play, playReturn, undo, lastSlots, showHint, hideHint, setGhost, slotFor, setCheck, tipKing, drawGlow, screenOf, tap, cancel, setFocus, facing: (): Color => (Math.cos(az) >= 0 ? 'w' : 'b'), clearSelection: () => { selected = null; clearTargets(); }, pieceAt: (s: string) => pieces.get(s) };
+  const api = { ready, reset, setSide, turnTo, play, playReturn, undo, lastSlots, showHint, hideHint, setGhost, slotFor, setCheck, tipKing, drawGlow, screenOf, tap, cancel, setFocus, facing: (): Color => (Math.cos(az) >= 0 ? 'w' : 'b'), clearSelection: () => { selected = null; clearTargets(); }, pieceAt: (s: string) => pieces.get(s) };
+  // Every call from the app (a move, a hint, a check...) wakes the loop to full rate.
+  for (const [k, f] of Object.entries(api)) if (typeof f === 'function') (api as any)[k] = (...a: unknown[]) => { wake(); return (f as (...x: unknown[]) => unknown)(...a); };
+  return api;
 }

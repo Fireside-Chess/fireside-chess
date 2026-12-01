@@ -387,3 +387,63 @@ Shortcuts:
 - The brass highlight that follows the pointer or the phone's tilt.
 
 **Left until it exists:** the draw plaque and wax seal (there are no draw offers yet). The captured-piece tray, since the 3D board already lines up captured pieces.
+
+## Plan 9 · Step 5, phone polish
+
+Approved 1 Dec.
+
+**Goal:** the app installs from a link, works with no network, and feels finished in the hand: room sounds, interface sounds, haptics, larger text, calm motion and a battery-friendly board. Built in two commits, 5a then 5b.
+
+**How:** plain TypeScript and CSS, as now. No new runtime dependencies: the service worker is hand-written (about 40 lines) with a list of files that a small script writes after each build, not Workbox or vite-plugin-pwa.
+
+**Needs your OK:**
+- **Sounds (download):** CC0 clips only, so no credits are needed. Fire: "Campfire 01" by HECKFRICKER (seamless, low roar rolled off). Rain: "Rain on Window Loop" by alxl (OpenGameArt). Brass click, paper slide and nib scratch: cut from CC0 packs (Kenney's interface and RPG sets, or Freesound CC0 clips), using Freesound's free previews as for v0.1, so no account is needed. Cut and levelled the same way as v0.1, about 3 MB in all.
+- **Offline size:** the first visit after install downloads about 33 MB (engines 24 MB, the 3D set 5 MB, the rest), then nothing again until an update.
+- **Offline needs HTTPS:** phones only allow a service worker on a secure address, so offline works once the app is on GitHub Pages, not over Wi-Fi from this Mac. This step adds the Pages workflow file but doesn't push or make the repo public; you decide when.
+
+### 5a · Install, offline and battery
+
+| Area | Behaviour |
+| --- | --- |
+| Install | A web manifest (name, oxblood theme colour, standalone, portrait) and icons (192, 512, maskable and the Apple touch icon) rendered from the Study Set king on leather. Opens full screen from the home screen on Android and iPhone |
+| Offline | The service worker stores the whole build on first visit, engines, 3D set and sounds included, and serves it from the device after that. A new version downloads in the background and takes over on the next launch, with a paper slip "Updated". Old copies are removed |
+| Keep data | Asks the browser to keep the app's storage (`navigator.storage.persist`), so iOS is less likely to clear saved games |
+| Battery | The board stops drawing when nothing moves; the fire flicker keeps going at 20 fps. Drawing resumes at full rate on any touch, move, camera turn or animation. Closes the ponytail note in `scene.ts` |
+| Pages | `.github/workflows/pages.yml` builds `app/` and publishes `dist/` to GitHub Pages. Unused until the repo is public |
+
+Built 1 Dec. `npm test` (46 checks) and the build pass; the build now ends by writing `dist/sw.js` with 66 files.
+
+Checked in Chrome on the production build (`vite preview`):
+- All 66 files stored on the first visit (36 MB in storage).
+- With the server stopped: Home loads, a bot game starts and the bot replies, Insights and Practice open, and a finished game is analysed by Stockfish and opens in Review with its opening name. No console errors.
+- A changed build downloads in the background and waits; the next launch reloads once, shows "Updated" and removes the old copy.
+- The board draws at 18 fps when idle and 61 fps while the pointer moves.
+
+Changed on the way:
+- The manifest has no orientation lock, since phone landscape has its own layout.
+- The Pages workflow also builds the Maia3 model (`npm run model`), because the model isn't in the repo.
+- Clearing old copies leaves maia3-js's own cache alone.
+
+Shortcuts:
+- An update waiting on an iPhone home-screen app takes over only when the app is fully closed and opened again.
+- Chrome on a Mac didn't grant persistent storage (it decides by how much the site is used); it can't be checked on iPhone from here.
+
+### 5b · Sounds, haptics, text and motion
+
+| Area | Behaviour |
+| --- | --- |
+| Room | Fire and rain as quiet loops (-30 dB) that cross-fade at the loop point. Off by default; a "room" lever and its own knob in Settings. Paused when the app is hidden. Room tone is left out: under fire and rain it can't be heard |
+| Interface sounds | Brass click on plaques and buttons (-20 dB), paper slide when a letter or card opens and closes (-22 dB), a very short nib scratch as an ink mark draws (-26 dB). They follow the master knob and the sound lever |
+| Haptics | A "haptics" lever, on by default. 10 ms on place, 20 ms on capture, on your own moves and the bot's. Android uses the vibration API. iPhone Safari has none; there is a trick (toggling a hidden iOS switch control gives a system tick) that only fires on your own taps. I'll wire it, but it can't be checked from this Mac, so it may do nothing until the Capacitor shell |
+| Larger text | A "larger text" lever: +2 px on every size token and the hard-coded sizes moved onto tokens. Rails and plaques grow to fit |
+| Calm motion | A "motion" ink row: follow device, calm, full. Calm uses the existing reduced-motion paths (flat glides, cross-fade camera, no flicker or spin), now switched by a class on the page instead of only the system setting |
+| Brass light | The highlight on brass follows the pointer on desktop (6 px at most) and sweeps once across a plaque when pressed. On phones it follows the tilt on Android; iPhone asks for motion permission, so it stays still there rather than pop a permission prompt. Off in calm motion |
+
+**Checks:** `npm test` and the build pass. In the browser at 390 × 844 and 1440 × 900:
+- The production build from `vite preview`: install prompt offered, then stop the server and reload: Home, a bot game, review and Practice all work offline.
+- A new build replaces the old one on the next load and shows "Updated".
+- The frame counter drops to about 20 fps when idle and returns to 60 on a move.
+- Each new sound plays at its level; room on, off and the app hidden; mute silences everything.
+- Larger text on every screen without clipping, and calm motion on and off over the system setting.
+
+**Not in this step:** Capacitor shells, the three separate volume knobs (pieces, interface, room under master: this has master plus room), and draw offers.
