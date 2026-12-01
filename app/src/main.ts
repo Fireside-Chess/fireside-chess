@@ -175,19 +175,29 @@ async function botTurn() {
 // ---- Pass and play: the camera walks round to the player to move (motion-spec "Two-player turning camera") ----
 const settingsForm = $<HTMLFormElement>('settingsForm');
 const camSel = settingsForm.elements.namedItem('cam') as RadioNodeList;
-camSel.value = localStorage.getItem('fireside.camMode') ?? 'turn';
+camSel.value = (localStorage.getItem('fireside.camMode') ?? 'tilt').replace('fixed', 'tilt');
 $('camRow').addEventListener('change', () => localStorage.setItem('fireside.camMode', camSel.value));
-const players = [$('pTop'), $('pBottom')];
+// Tilt: players sit face to face with the phone flat between them. The camera swings over the board to the mover's
+// side, the owner's side stays at the bottom edge, and the panel turns to face the mover (the far rail faces the far player).
+const tilt = () => mode === 'pass' && camSel.value === 'tilt';
+const far = (c: Color) => tilt() && c !== (owner ?? 'w');
+function faceTo(c: Color) {
+  viewer = c;
+  document.body.classList.toggle('faceoff', tilt());
+  document.body.classList.toggle('flip', far(c));
+  document.body.classList.toggle('far', far(c));
+}
 async function passTurn() {
   const next = chess.turn(), id = epoch;
   renderRails();
-  if (camSel.value === 'fixed') return startClock(next);
   turning = true;
   await sleep(250);
   if (id !== epoch) return;
-  const dur = camSel.value === 'fast' ? 1000 : 1600, t = scene.turnTo(next, dur, pref.calm);
-  t.at(0.5 - 300 / dur).then(() => { if (id === epoch) players.forEach((c) => c.classList.add('fade')); });
-  t.at(0.5).then(() => { if (id === epoch) { viewer = next; renderRails(); } players.forEach((c) => c.classList.remove('fade')); });
+  const fade = tilt() ? [$('game')] : [$('pTop'), $('pBottom')];
+  document.body.classList.toggle('far', far(next)); // the board's window slides with the swing (rails swap ends)
+  const dur = camSel.value === 'fast' ? 1000 : 1600, t = tilt() ? scene.tiltTo(next, dur, pref.calm) : scene.turnTo(next, dur, pref.calm);
+  t.at(0.5 - 300 / dur).then(() => { if (id === epoch) fade.forEach((c) => c.classList.add('fade')); });
+  t.at(0.5).then(() => { if (id === epoch) { faceTo(next); renderRails(); } fade.forEach((c) => c.classList.remove('fade')); });
   t.at(0.7).then(() => { if (id === epoch) turning = false; });   // the next player may touch a piece
   t.at(1).then(() => { if (id === epoch) startClock(next); });     // the turn costs no one time
 }
@@ -202,7 +212,7 @@ function pressClock(mover: Color) {
   const now = performance.now();
   if (clock.side) { clock.ms[clock.side] -= now - clock.t; clock.ms[mover] += clock.inc; }
   // In pass and play the next clock waits for the camera (startClock).
-  clock.side = mode === 'pass' && camSel.value !== 'fixed' ? null : other(mover); clock.t = now;
+  clock.side = mode === 'pass' ? null : other(mover); clock.t = now;
 }
 const fmt = (ms: number) => {
   ms = Math.max(0, ms);
@@ -661,8 +671,8 @@ function newGame() {
   Object.assign(clock, { on: base > 0, ms: { w: base * 1000, b: base * 1000 }, inc: (inc || 0) * 1000, side: null });
   $('clockTop').hidden = $('clockBottom').hidden = !clock.on;
   startRecord(); showAids();
-  viewer = mode === 'bot' ? you : camSel.value === 'fixed' ? owner ?? 'w' : 'w';
-  scene.reset(); scene.setSide(viewer); resetGameSounds();
+  faceTo(mode === 'bot' ? you : 'w');
+  scene.reset(); scene.setSide(tilt() ? owner ?? 'w' : viewer, viewer); resetGameSounds();
   if (mode === 'bot') botNewGame(level());
   if (mode === 'bot' && chess.turn() !== you) botTurn();
   renderRails();
@@ -691,8 +701,8 @@ async function resume(r: GameRecord, go = true) {
   Object.assign(clock, { on: !!tc, ms: { w: lastMs('w'), b: lastMs('b') }, inc: (tc?.inc ?? 0) * 1000, side: null });
   $('clockTop').hidden = $('clockBottom').hidden = !clock.on;
   showAids();
-  viewer = mode === 'bot' ? you : camSel.value === 'fixed' ? owner ?? 'w' : chess.turn();
-  scene.setSide(viewer);
+  faceTo(mode === 'bot' ? you : chess.turn());
+  scene.setSide(tilt() ? owner ?? 'w' : viewer, viewer);
   renderRails();
   if (!go) return;
   if (mode === 'bot') botNewGame(level());

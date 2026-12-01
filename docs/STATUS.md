@@ -24,7 +24,7 @@ Planning and design are done. The feel prototype is built in [`../app/`](../app/
 - **Look:** real-time 3D board from v1 (Three.js / react-three-fiber). Walnut & Brass in a cozy old-money study: lamp, rain at the window, fire. Every control is a desk object; nothing generic or AI-looking. Satin (modern) brass, not brushed.
 - **Pieces:** the Study Set draft 3, 19th-century collector style, tall king and queen with brass collars, maple light side and ebonised walnut dark side. Wood must look like real wood (scanned CC0 veneers, not code-drawn grain).
 - **Devices:** every player has an iPhone 17 class phone or similar, so the High tier is the default. 3D download up to 30 MB is fine.
-- **Modes in v1:** bot, pass and play (camera turns to the player to move; owner taps their side first), Practice mode. Online play is phase 6.
+- **Modes in v1:** bot, pass and play face to face (the camera tilts over the board to the mover's side and the panel turns to face them; turning round the table is a setting; owner taps their side first), Practice mode. Online play is phase 6.
 - **Bots:** Maia3-5M (8-bit, via `maia3-js`) for levels 1 to 6, Stockfish lite for 7, 8 and game analysis. Total bot download about 26 MB.
 - **Licence:** AGPL-3.0, so the source must be public once the app is shared with anyone.
 - **Coaching:** all five proposals approved: 24 template tips, at most 3 shown, none during play.

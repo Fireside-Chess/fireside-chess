@@ -34,6 +34,15 @@ h1, h2, h3, p { margin: 0; }
 #soundBtn.off::after { content: ''; position: absolute; left: 11px; right: 11px; top: calc(50% - 1px); height: 1.6px; background: currentColor; transform: rotate(-40deg); }
 .player.fade { opacity: 0; }
 .player { transition: opacity .3s; }
+/* Tilt camera (face to face): the far rail faces the far player; the panel, slip and game letters turn to the mover. */
+#game { transition: opacity .3s; }
+#game.fade { opacity: 0; }
+body.play.faceoff #pTop { rotate: 180deg; }
+body.play.flip :is(#game, #promo, #resignAsk) { rotate: 180deg; }
+body.play.flip #slip { bottom: auto; top: calc(var(--rail-bottom) + 12px); rotate: 180deg; }
+body.play.faceoff #stage { transition: top 1.2s ease-in-out, bottom 1.2s ease-in-out; }
+body.play.far #stage { top: var(--rail-bottom); bottom: var(--rail-top); }
+.calm body.play.faceoff #stage { transition: none; }
 .round { width: var(--touch); height: var(--touch); border-radius: 50%; display: grid; place-items: center; flex: none; }
 .rowLabel { font: 700 calc(12px + var(--plus))/1 var(--font-label); letter-spacing: var(--track-label); color: var(--ink-oxblood); }
 
@@ -208,6 +217,7 @@ body.home { background: var(--grain-leather) 0 0 / 256px, var(--leather-oxblood)
 /* ---- Wide screens: board on the left, a leather panel on the right ---- */
 @media (min-width: 1024px), (orientation: landscape) and (max-height: 599px) {
   body.play #stage, body.home #stage { inset: 0 var(--panel) 0 0; height: auto; }
+  body.play.far #stage { top: 0; bottom: 0; }
   #home, #game { left: auto; right: 0; top: 0; bottom: 0; width: var(--panel);
     background: linear-gradient(90deg, rgba(0, 0, 0, .35), transparent 30%), var(--grain-leather) 0 0 / 256px, var(--leather-oxblood); background-blend-mode: normal, overlay, normal;
     box-shadow: -10px 0 24px rgba(0, 0, 0, .55); border-left: 2px solid var(--brass); }

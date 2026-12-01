@@ -363,23 +363,29 @@ export function createScene(host: HTMLElement, opts: SceneOpts) {
 
   // ---- Camera: play view behind a side, pitched 58 degrees; walks round the table in pass and play ----
   const camera = new T.PerspectiveCamera(36, 1, 0.1, 200);
-  let az = 0, rise = 0, pull = 0; // az: 0 behind White, PI behind Black
+  // az: 0 behind White, PI behind Black. tilt: degrees past the play pitch; TILT swings over the top to the far side,
+  // keeping the board's orientation on screen (players face to face see it from their own side).
+  let az = 0, rise = 0, pull = 0, tilt = 0;
+  const PITCH = 58, TILT = 180 - 2 * PITCH;
   function placeCamera() {
     const w = host.clientWidth, h = host.clientHeight, aspect = w / h;
     camera.aspect = aspect; camera.fov = aspect < 1 ? 36 : 32;
     const hfov = 2 * Math.atan(Math.tan(camera.fov * PI / 360) * aspect);
     const need = (9.5 * 1.04) / 2; // board with frame plus 4% margin
     const dist = Math.max(need / Math.tan(hfov / 2), need / Math.tan(camera.fov * PI / 360)) * 1.05 * (1 + pull);
-    const pitch = (58 + rise) * PI / 180, sx = Math.sin(az), sz = Math.cos(az), lx = 0.35 * sx, lz = 0.35 * sz;
+    const pitch = (PITCH + rise + tilt) * PI / 180, sx = Math.sin(az), sz = Math.cos(az);
+    const k = 0.35 * Math.cos((PITCH + tilt) * PI / 180) / Math.cos(PITCH * PI / 180), lx = k * sx, lz = k * sz;
     camera.position.set(lx + sx * dist * Math.cos(pitch), dist * Math.sin(pitch), lz + sz * dist * Math.cos(pitch));
+    camera.up.set(-sx * Math.sin(pitch), Math.cos(pitch), -sz * Math.sin(pitch)); // stays on screen-up through the top
     camera.lookAt(lx, 0, lz);
     camera.updateProjectionMatrix();
     renderer.setSize(w, h);
   }
   const azOf = (c: Color) => (c === 'w' ? 0 : PI);
-  type Turn = { az0: number; t0: number; dur: number; fade: boolean; marks: { f: number; res: () => void }[] };
+  type Turn = { az0: number; t0: number; dur: number; fade: boolean; marks: { f: number; res: () => void }[]; tilt?: [number, number] };
   let turning: Turn | null = null;
-  const setSide = (c: Color) => { turning = null; az = azOf(c); rise = pull = 0; el.style.opacity = '1'; placeCamera(); };
+  // Sit behind `c`; with `mover` on the other side, tilted over to the mover's side.
+  const setSide = (c: Color, mover = c) => { turning = null; az = azOf(c); rise = pull = 0; tilt = mover === c ? 0 : TILT; el.style.opacity = '1'; placeCamera(); };
   // Walk round to face `c` over `ms`, or cross-fade (reduced motion). at(f) resolves when the walk is f done.
   function turnTo(c: Color, ms: number, fade: boolean) {
     const tn: Turn = { az0: az, t0: performance.now(), dur: fade ? 240 : ms, fade, marks: [] };
@@ -387,14 +393,22 @@ export function createScene(host: HTMLElement, opts: SceneOpts) {
     turning = tn;
     return { at: (f: number) => new Promise<void>((res) => tn.marks.push({ f, res })) };
   }
+  // Swing over the board to `c`'s side, the same way: at(f) resolves when the swing is f done.
+  function tiltTo(c: Color, ms: number, fade: boolean) {
+    const to = c === (Math.cos(az) > 0 ? 'w' : 'b') ? 0 : TILT;
+    const tn: Turn = { az0: az, t0: performance.now(), dur: tilt === to ? 0 : fade ? 240 : ms, fade, marks: [], tilt: [tilt, to] };
+    turning = tn;
+    return { at: (f: number) => new Promise<void>((res) => tn.marks.push({ f, res })) };
+  }
   function stepTurn(now: number) {
     const tn = turning; if (!tn) return;
-    const u = tn.dur ? Math.min(1, (now - tn.t0) / tn.dur) : 1;
-    if (tn.fade) { el.style.opacity = String(Math.abs(1 - 2 * u)); if (u >= 0.5) az = tn.az0 + PI; }
+    const u = tn.dur ? Math.min(1, (now - tn.t0) / tn.dur) : 1, [t0, t1] = tn.tilt ?? [0, 0];
+    if (tn.fade) { el.style.opacity = String(Math.abs(1 - 2 * u)); if (u >= 0.5) tn.tilt ? (tilt = t1) : (az = tn.az0 + PI); }
+    else if (tn.tilt) tilt = t0 + (t1 - t0) * orbitAt(u).turn;
     else { const o = orbitAt(u); az = tn.az0 + PI * o.turn; rise = o.riseDeg; pull = o.pull; }
     if (tn.dur) placeCamera();
     tn.marks = tn.marks.filter((m) => (u >= m.f ? (m.res(), false) : true));
-    if (u >= 1) { az = ((az % (2 * PI)) + 2 * PI) % (2 * PI); rise = pull = 0; el.style.opacity = '1'; placeCamera(); turning = null; }
+    if (u >= 1) { if (tn.tilt) tilt = t1; az = ((az % (2 * PI)) + 2 * PI) % (2 * PI); rise = pull = 0; el.style.opacity = '1'; placeCamera(); turning = null; }
   }
   new ResizeObserver(placeCamera).observe(host);
 
@@ -580,7 +594,7 @@ export function createScene(host: HTMLElement, opts: SceneOpts) {
     return { x: r.left + (p.x + 1) / 2 * r.width, y: r.top + (1 - p.y) / 2 * r.height };
   };
   const ready = Promise.all([setReady, envReady]);
-  const api = { ready, reset, setSide, turnTo, play, playReturn, undo, lastSlots, showHint, hideHint, setGhost, slotFor, setCheck, tipKing, drawGlow, screenOf, tap, cancel, setFocus, facing: (): Color => (Math.cos(az) >= 0 ? 'w' : 'b'), clearSelection: () => { selected = null; clearTargets(); }, pieceAt: (s: string) => pieces.get(s) };
+  const api = { ready, reset, setSide, turnTo, tiltTo, play, playReturn, undo, lastSlots, showHint, hideHint, setGhost, slotFor, setCheck, tipKing, drawGlow, screenOf, tap, cancel, setFocus, facing: (): Color => (Math.cos(az) >= 0 ? 'w' : 'b'), clearSelection: () => { selected = null; clearTargets(); }, pieceAt: (s: string) => pieces.get(s) };
   // Every call from the app (a move, a hint, a check...) wakes the loop to full rate.
   for (const [k, f] of Object.entries(api)) if (typeof f === 'function') (api as any)[k] = (...a: unknown[]) => { wake(); return (f as (...x: unknown[]) => unknown)(...a); };
   return api;

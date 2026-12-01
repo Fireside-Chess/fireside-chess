@@ -61,7 +61,7 @@ The premium feel comes from four things working together; each gets its own acce
 | Feature | v1 behaviour |
 | --- | --- |
 | Play vs bot | Pick one of 8 levels and a colour; the bot thinks like a person, quick on recaptures and slower in sharp positions |
-| Pass-and-play | Two players on one device, board turns to face whoever is to move (a setting can keep it fixed); the device owner taps their side first so the game can be analysed |
+| Pass-and-play | Two players on one device, sitting face to face: the camera tilts over the board to the side to move and the controls turn to face that player, while each player's own rail faces them (a setting can turn the camera round the table instead); the device owner taps their side first so the game can be analysed |
 | Timer | Presets: 1+0, 3+2, 5+0, 10+0, 15+10, 30+0 and untimed; increment support; low-time warning |
 | Rules | Full rules incl. castling, en passant, promotion picker, threefold repetition, 50-move rule, insufficient material |
 | Move aids | Legal-move dots, last-move highlight, premoves in timed games, optional hint and undo in casual mode |
