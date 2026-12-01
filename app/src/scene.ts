@@ -6,7 +6,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { sample, orbitAt, sq as sqVec, type Plan, type Seg, type Vec } from './motion.ts';
+import { sample, orbitAt, pref, sq as sqVec, type Plan, type Seg, type Vec } from './motion.ts';
 import { tokens as TK } from './tokens.ts';
 
 type Color = 'w' | 'b';
@@ -297,7 +297,7 @@ export function createScene(host: HTMLElement, opts: SceneOpts) {
     lastT = now;
   };
   const tiltOf = (p: Piece, vx: number, vz: number, maxDeg: number) => {
-    const sp = Math.hypot(vx, vz), a = maxDeg * PI / 180 * Math.min(1, sp / 8); // full lean at 8 squares/s
+    const sp = Math.hypot(vx, vz), a = pref.calm ? 0 : maxDeg * PI / 180 * Math.min(1, sp / 8); // full lean at 8 squares/s; none in calm
     p.holder.rotation.z = sp > 1e-4 ? a * vx / sp : 0; p.holder.rotation.x = sp > 1e-4 ? -a * vz / sp : 0;
   };
   function stepPlays(now: number) {
@@ -336,6 +336,7 @@ export function createScene(host: HTMLElement, opts: SceneOpts) {
   const tips: Tip[] = [];
   function tipKing(square: string, onImpact: () => void) {
     const p = pieces.get(square); if (!p) return;
+    if (pref.calm) { setTimeout(onImpact, 300); return; } // calm: the king stays up
     const a = Math.random() * PI * 2;
     tips.push({ p, t0: performance.now() + 300, dir: { x: Math.cos(a), z: Math.sin(a) }, onImpact, hit: false });
   }
@@ -564,9 +565,9 @@ export function createScene(host: HTMLElement, opts: SceneOpts) {
     if (lastT > 0) lastMat.opacity = 0.22 * Math.min(1, (now - lastT) / 200);
     if (checkT > 0 && now > checkT) { // bloom, one pulse, hold at 40%
       const t = now - checkT, m = checkGlow.material as T.MeshBasicMaterial;
-      m.opacity = t < 280 ? t / 280 : t < 700 ? 1 - 0.6 * Math.sin(PI / 2 * (t - 280) / 420) : 0.4;
+      m.opacity = pref.calm ? 0.4 : t < 280 ? t / 280 : t < 700 ? 1 - 0.6 * Math.sin(PI / 2 * (t - 280) / 420) : 0.4; // calm: a still glow
       const k = pieces.get(checkSq);
-      if (k && t < 300) k.inner.rotation.z = 1.5 * PI / 180 * Math.sin(PI * 2 * t / 300); else if (k) k.inner.rotation.z = 0;
+      if (k && t < 300 && !pref.calm) k.inner.rotation.z = 1.5 * PI / 180 * Math.sin(PI * 2 * t / 300); else if (k) k.inner.rotation.z = 0;
     }
     drawGlows.forEach((g) => { if (g.visible) { const m = g.material as T.MeshBasicMaterial; m.opacity = Math.min(0.6, m.opacity + dt / 1500); } });
     fire.intensity = fireBase * (0.82 + 0.1 * Math.sin(now / 90) + 0.08 * Math.sin(now / 37 + 1.3) + 0.06 * Math.sin(now / 213));

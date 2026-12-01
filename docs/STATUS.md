@@ -1,4 +1,4 @@
-# Status (30 Nov 2026)
+# Status (1 Dec 2026)
 
 Planning and design are done. The feel prototype is built in [`../app/`](../app/) (29 Nov) and is ready to play on phones. The docs in this folder were exported from the project's Claude Docs on 29 Nov 2026; the online originals may be edited later, so treat them as the latest copy only until then.
 
@@ -43,7 +43,9 @@ Planning and design are done. The feel prototype is built in [`../app/`](../app/
 7. **Step 4, Study Desk UI kit: built** (Plan 8 in [PLANS.md](PLANS.md)):
    - 4a: tokens, self-hosted fonts and baked textures, a new Home screen (invitation card, book spines), the game rails with medallions, clocks, scoresheet and plaques, and letter dialogs.
    - 4b: Review, Insights and Practice to the mockups, saved games as ledger rows, settings as desk objects, and keyboard play with moves read out.
-8. Next: step 5, phone polish (PWA, offline, ambience, the interface sounds, haptics, calm motion).
+8. **Step 5, phone polish: built** (Plan 9 in [PLANS.md](PLANS.md)):
+   - 5a: installable with an icon, fully offline after the first visit, updates at launch, and a board that idles at 20 fps. A GitHub Pages workflow is ready for when the repo goes public.
+   - 5b: fire and rain in the room, brass click, paper and nib sounds, haptics, larger text, a calm motion setting and the brass light.
 
 ## Other files in this repo
 

@@ -447,3 +447,25 @@ Shortcuts:
 - Larger text on every screen without clipping, and calm motion on and off over the system setting.
 
 **Not in this step:** Capacitor shells, the three separate volume knobs (pieces, interface, room under master: this has master plus room), and draw offers.
+
+Built 1 Dec. `npm test` (47 checks, one new for calm moves) and the build pass. The new sounds are 632 KB; the room loops are only fetched and decoded once the room is turned on.
+
+Checked in Chrome at 390 × 844 and 1456 × 715:
+- Settings: the room, haptics and larger text levers, the room knob, and the motion row (device, calm, full), all kept between visits. Turning the room on fetches the two loops.
+- Larger text on Home, the game rails, Review, Insights, Practice and Settings. Nothing clips; the Review subtitle shortens with its ellipsis, as before.
+- Calm: a knight move takes 359 ms (160 ms flat glide plus settle) against 570 ms in full motion. The camera cross-fades and the flicker stops.
+- The brass light follows the mouse by up to 6 px and stays still in calm; a press sweeps a gleam across the plaque.
+- No console errors.
+
+Not checked: the sounds by ear (I can't hear them; they're cut to the kit's levels, and each is in `sounds/CREDITS.md` if one needs swapping), and haptics, which need a phone.
+
+Changed on the way:
+- Calm motion had no piece path yet (only the camera and CSS had one), so it was added: a flat 160 ms glide, captured pieces and castling rooks stay low, no tilt, a still check glow, and the losing king stays up.
+- Kenney's site blocks scripted downloads, so the brass click and paper come from Freesound CC0 clips.
+- The nib scratch plays only when you mark a choice, not on every scoresheet underline, so it doesn't stack on every move.
+- Game end ducks the room 6 dB for 4 s, as the kit's sound table says.
+
+Shortcuts:
+- The interface sounds use the master knob only.
+- The fire loop is 30 s and the rain 9 s; listen for repeats on a long game.
+- Captured pieces in calm glide low to their row; they don't fade out and back in as motion-spec describes.

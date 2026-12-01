@@ -7,6 +7,7 @@ const RINGS = [
 ];
 const LINES = ['M2 6C30 4 60 7 98 4', 'M3 5C28 7 64 3 97 6', 'M1 4C34 6 66 5 99 5'];
 const NS = 'http://www.w3.org/2000/svg';
+import { play } from './sound.ts';
 
 export type Mark = 'ring' | 'line';
 export function mark(host: Element, kind: Mark, animate = true) {
@@ -32,7 +33,7 @@ export function inkRow(row: HTMLElement) {
     const on = row.querySelector<HTMLInputElement>('input:checked');
     if (on) mark(on.parentElement!, kind, animate);
   };
-  row.addEventListener('change', () => draw(true));
+  row.addEventListener('change', () => { draw(true); play('nib'); }); // a nib scratch as the choice is marked
   draw(false);
   return { redraw: () => draw(false) };
 }

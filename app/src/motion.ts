@@ -21,6 +21,9 @@ export type PlanOpts = {
   speed?: number;                              // overrides the Move speed setting (0 = Instant)
 };
 
+// Calm motion (motion-spec "Reduced motion"): set from Settings or the device; read by the planner and the scene.
+export const pref = { calm: false };
+
 // The captured row stands on the desk, this far below the board's playing surface.
 export const DESK_Y = -0.48;
 
@@ -45,6 +48,7 @@ export function planMove(m: MoveIn, o: PlanOpts = {}): Plan {
   // The mover.
   let path: Path, dur: number, peak: number;
   if (o.drag) { path = 'drop'; dur = ms(T.placeMs); peak = 0; }
+  else if (pref.calm) { path = 'slide'; dur = Math.min(ms(1), 1) * 160; peak = 0; } // glides flat in 160 ms (0 at Instant)
   else if (m.piece === 'n') { path = 'hop'; dur = ms(T.knightMs); peak = T.knightPeak; }
   else if (castle) { path = 'carry'; dur = ms(380); peak = T.carryPeak; }
   else if (!capture && cheb <= 2) { path = 'slide'; dur = ms(T.slideBase + T.slidePerSq * cheb); peak = T.slideLift; }
@@ -60,7 +64,7 @@ export function planMove(m: MoveIn, o: PlanOpts = {}): Plan {
     // En passant: the captured pawn sits beside the attacker, on the attacker's start rank.
     const at = m.flags.includes('e') ? sq(m.to[0] + m.from[1]) : b;
     const t0 = Math.max(d0, contact - ms(T.captureLeadMs)), d = ms(T.captureRowMs);
-    seg('captured', 'toRow', at, o.slot ?? at, t0, d, T.captureRowPeak);
+    seg('captured', 'toRow', at, o.slot ?? at, t0, d, pref.calm ? 0 : T.captureRowPeak);
     cues.push({ at: t0 + d, kind: 'place', vol: 0.45, piece: m.captured });
     end = Math.max(end, t0 + d);
   }
@@ -68,7 +72,7 @@ export function planMove(m: MoveIn, o: PlanOpts = {}): Plan {
     const r = m.color === 'w' ? '1' : '8', kside = m.flags.includes('k');
     const rf = sq((kside ? 'h' : 'a') + r), rt = sq((kside ? 'f' : 'd') + r);
     const t0 = contact + ms(T.castleRookDelay), d = ms(T.castleRookMs);
-    seg('rook', 'carry', rf, rt, t0, d, T.castleRookPeak);
+    seg('rook', pref.calm ? 'slide' : 'carry', rf, rt, t0, d, pref.calm ? 0 : T.castleRookPeak);
     cues.push({ at: t0 + d, kind: 'place', vol: 0.85, piece: 'r' });
     end = t0 + d + ms(T.settleMs);
   }

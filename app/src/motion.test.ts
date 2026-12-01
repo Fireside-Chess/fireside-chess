@@ -1,7 +1,7 @@
 // Run: node --test src/motion.test.ts  (Node 22.18+ strips the types itself)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { planMove, planReturn, sample, sq } from './motion.ts';
+import { planMove, planReturn, sample, sq, pref } from './motion.ts';
 import { tokens } from './tokens.ts';
 
 const mv = (from: string, to: string, piece: string, flags = 'n', extra = {}) => ({ from, to, piece, color: 'w' as const, flags, ...extra });
@@ -78,4 +78,15 @@ test('illegal drop returns home with a quiet landing', () => {
 test('tap-selected piece starts from its lifted height and still lands at 0', () => {
   const p = planMove(mv('e2', 'e3', 'p'), { fromY: 0.3 });
   near(sample(p.segs[0], 0).y, 0.3, 1e-9); near(sample(p.segs[0], p.contact).y, 0, 1e-9);
+});
+
+test('calm motion: every move glides flat in 160 ms, captures and castling rooks stay low', () => {
+  pref.calm = true;
+  try {
+    const n = planMove(mv('g1', 'f3', 'n')), x = planMove(mv('d1', 'h5', 'q', 'c', { captured: 'p' })), c = planMove(mv('e1', 'g1', 'k', 'k'));
+    assert.equal(n.segs[0].path, 'slide'); assert.equal(n.segs[0].peak, 0); near(n.contact, 160);
+    assert.equal(x.segs.find((s) => s.who === 'captured')!.peak, 0);
+    assert.equal(c.segs.find((s) => s.who === 'rook')!.path, 'slide');
+    assert.equal(planMove(mv('e2', 'e4', 'p'), { speed: 0 }).contact, 0); // Instant stays instant
+  } finally { pref.calm = false; }
 });

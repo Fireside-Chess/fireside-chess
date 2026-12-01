@@ -50,7 +50,7 @@ To check shapes before packing, render close-ups with `Blender -b assets-src/stu
 | `src/scene.ts` | The study (code-built), the Blender board and pieces, timeline playback, drag and tap |
 | `scripts/blender_set.py` | Builds the set in Blender: turned pieces, the scripted knight, the board, baked shading, GLB export |
 | `scripts/blender_room.py` | Bakes the lamp, window, fire and HDRI light onto the desk and leather, with the board's and books' shadows |
-| `src/sound.ts` | The v0.1 sounds from `../sounds/mp3`, timed to the moment a piece touches the board |
+| `src/sound.ts` | The v0.1 sounds from `../sounds/mp3`, timed to the moment a piece touches the board; the interface sounds, the fire and rain loops (loaded only when the room is on) and haptics |
 | `src/bot.ts`, `src/maia.worker.ts` | The 8 levels: Maia3 for levels 1–6 (always sampled), a Stockfish mistake check at levels 4–6, Stockfish for levels 7–8 |
 | `src/main.ts` | Home and its invitation card, the game rails, game flow for bot and pass and play, clock, undo, hints, premoves, resume, the letters (end, resign, promotion, settings), export and import |
 | `src/tokens.css`, `src/style.css` | The Study Desk UI kit: every colour, type, space and easing token, and the desk objects built from them (fonts self-hosted from Fontsource, OFL) |

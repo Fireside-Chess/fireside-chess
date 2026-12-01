@@ -47,8 +47,9 @@
   --font-label: 'Cormorant SC', 'Cormorant Garamond', Georgia, serif;
   --font-body: 'EB Garamond', Georgia, serif;
   --font-clock: 'Bodoni Moda', Georgia, serif;
-  --size-display: 42px; --size-title: 27px; --size-name: 22px; --size-label: 13px; --size-cta: 18px; --size-move: 19px; --size-body: 17px;
-  --size-clock: 32px; --size-clock-wait: 28px;
+  --plus: 0px; /* larger text adds 2 px to every size */
+  --size-display: calc(42px + var(--plus)); --size-title: calc(27px + var(--plus)); --size-name: calc(22px + var(--plus)); --size-label: calc(13px + var(--plus)); --size-cta: calc(18px + var(--plus)); --size-move: calc(19px + var(--plus)); --size-body: calc(17px + var(--plus));
+  --size-clock: calc(32px + var(--plus)); --size-clock-wait: calc(28px + var(--plus));
   --track-label: .12em; --track-cta: .18em;
 
   /* Space, depth */
@@ -62,6 +63,8 @@
   --ease-press: cubic-bezier(.3, 0, .2, 1); --ease-ink: cubic-bezier(.45, .05, .25, 1);
 }
 @media (min-width: 1024px) {
-  :root { --size-display: 56px; --size-title: 32px; --size-name: 24px; --size-label: 14px; --size-move: 20px; --size-body: 18px;
-    --size-clock: 40px; --size-clock-wait: 34px; --gutter: 32px; }
+  :root { --size-display: calc(56px + var(--plus)); --size-title: calc(32px + var(--plus)); --size-name: calc(24px + var(--plus)); --size-label: calc(14px + var(--plus)); --size-move: calc(20px + var(--plus)); --size-body: calc(18px + var(--plus));
+    --size-clock: calc(40px + var(--plus)); --size-clock-wait: calc(34px + var(--plus)); --gutter: 32px; }
 }
+
+:root.big { --plus: 2px; }

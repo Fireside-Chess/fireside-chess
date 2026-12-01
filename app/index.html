@@ -219,16 +219,26 @@
   <dialog id="settings" class="letter" aria-labelledby="settingsTitle">
     <form method="dialog" id="settingsForm">
       <h2 id="settingsTitle">Settings</h2>
-      <div class="levers"><label class="lever"><input type="checkbox" role="switch" id="soundOn"><span class="plate" aria-hidden="true"><span class="arm"></span></span><span class="word">sound</span></label><label class="lever"><input type="checkbox" role="switch" id="autoQueen"><span class="plate" aria-hidden="true"><span class="arm"></span></span><span class="word">always a queen</span></label></div>
+      <div class="levers"><label class="lever"><input type="checkbox" role="switch" id="soundOn"><span class="plate" aria-hidden="true"><span class="arm"></span></span><span class="word">sound</span></label><label class="lever"><input type="checkbox" role="switch" id="autoQueen"><span class="plate" aria-hidden="true"><span class="arm"></span></span><span class="word">always a queen</span></label><label class="lever"><input type="checkbox" role="switch" id="roomOn"><span class="plate" aria-hidden="true"><span class="arm"></span></span><span class="word">the room</span></label><label class="lever"><input type="checkbox" role="switch" id="hapticsOn"><span class="plate" aria-hidden="true"><span class="arm"></span></span><span class="word">haptics</span></label><label class="lever"><input type="checkbox" role="switch" id="bigText"><span class="plate" aria-hidden="true"><span class="arm"></span></span><span class="word">larger text</span></label></div>
       <div class="knobRow">
         <div class="knob" id="volKnob"><svg class="dialRing" viewBox="0 0 80 80" aria-hidden="true"><path d="M22.0 71.2L24.5 66.8"/><path d="M8.8 58.0L11.4 56.5"/><path d="M4.0 40.0L7.0 40.0"/><path d="M8.8 22.0L11.4 23.5"/><path d="M22.0 8.8L23.5 11.4"/><path d="M40.0 4.0L40.0 9.0"/><path d="M58.0 8.8L56.5 11.4"/><path d="M71.2 22.0L68.6 23.5"/><path d="M76.0 40.0L73.0 40.0"/><path d="M71.2 58.0L68.6 56.5"/><path d="M58.0 71.2L55.5 66.8"/><text x="15" y="74">0</text><text x="59" y="74">10</text></svg><span class="cap" aria-hidden="true"></span><input type="range" id="volume" min="0" max="10" step="1" aria-label="Volume"></div>
         <p><b>volume</b><span id="volWord"></span></p>
+      </div>
+      <div class="knobRow">
+        <div class="knob" id="roomKnob"><svg class="dialRing" viewBox="0 0 80 80" aria-hidden="true"><path d="M22.0 71.2L24.5 66.8"/><path d="M8.8 58.0L11.4 56.5"/><path d="M4.0 40.0L7.0 40.0"/><path d="M8.8 22.0L11.4 23.5"/><path d="M22.0 8.8L23.5 11.4"/><path d="M40.0 4.0L40.0 9.0"/><path d="M58.0 8.8L56.5 11.4"/><path d="M71.2 22.0L68.6 23.5"/><path d="M76.0 40.0L73.0 40.0"/><path d="M71.2 58.0L68.6 56.5"/><path d="M58.0 71.2L55.5 66.8"/><text x="15" y="74">0</text><text x="59" y="74">10</text></svg><span class="cap" aria-hidden="true"></span><input type="range" id="roomVol" min="0" max="10" step="1" aria-label="Room volume"></div>
+        <p><b>the room</b><span id="roomWord"></span></p>
       </div>
       <div class="inkRow" id="camRow" role="radiogroup" aria-label="Pass-and-play camera" data-mark="line">
         <span class="rowLabel" aria-hidden="true">camera</span>
         <label><input type="radio" name="cam" value="turn"><span>turn</span></label>
         <label><input type="radio" name="cam" value="fast"><span>fast turn</span></label>
         <label><input type="radio" name="cam" value="fixed"><span>fixed</span></label>
+      </div>
+      <div class="inkRow" id="motionRow" role="radiogroup" aria-label="Motion" data-mark="line">
+        <span class="rowLabel" aria-hidden="true">motion</span>
+        <label><input type="radio" name="motion" value="device"><span>device</span></label>
+        <label><input type="radio" name="motion" value="calm"><span>calm</span></label>
+        <label><input type="radio" name="motion" value="full"><span>full</span></label>
       </div>
       <div class="inkRow" id="paceRow" role="radiogroup" aria-label="Move speed" data-mark="line">
         <span class="rowLabel" aria-hidden="true">pace</span>

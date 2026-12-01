@@ -2,9 +2,9 @@
 // casual games, premoves, games saved on the device, a tuning drawer and a "felt human" rating (docs/PLANS.md).
 import { Chess, type Move } from 'chess.js';
 import { createScene } from './scene.ts';
-import { planMove, planReturn, reversePlan, premoveTargets, sq as sqVec } from './motion.ts';
+import { planMove, planReturn, reversePlan, premoveTargets, sq as sqVec, pref } from './motion.ts';
 import { tokens, SPEEDS } from './tokens.ts';
-import { loadSounds, play, playCues, unlockAudio, resetGameSounds, audio } from './sound.ts';
+import { loadSounds, play, playCues, unlockAudio, resetGameSounds, audio, updateRoom, feel } from './sound.ts';
 import { inkRow, mark } from './ink.ts';
 import { LEVELS, ready as botReady, newGame as botNewGame, botMove, stats as botStats, hint as botHint } from './bot.ts';
 import { movesOf, pgnWithClocks, undoPlies, outcome, validRecords, type Color, type GameRecord, type Mode } from './record.ts';
@@ -42,7 +42,6 @@ let rec: GameRecord | null = null;
 const clock = { on: false, ms: { w: 0, b: 0 }, inc: 0, side: null as Color | null, t: 0 };
 const casual = () => !clock.on;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const sideName = (c: Color) => (c === 'w' ? 'White' : 'Black');
 const premoving = () => mode === 'bot' && clock.on && chess.turn() !== you;
 
@@ -186,7 +185,7 @@ async function passTurn() {
   turning = true;
   await sleep(250);
   if (id !== epoch) return;
-  const dur = camSel.value === 'fast' ? 1000 : 1600, t = scene.turnTo(next, dur, reduced());
+  const dur = camSel.value === 'fast' ? 1000 : 1600, t = scene.turnTo(next, dur, pref.calm);
   t.at(0.5 - 300 / dur).then(() => { if (id === epoch) players.forEach((c) => c.classList.add('fade')); });
   t.at(0.5).then(() => { if (id === epoch) { viewer = next; renderRails(); } players.forEach((c) => c.classList.remove('fade')); });
   t.at(0.7).then(() => { if (id === epoch) turning = false; });   // the next player may touch a piece
@@ -520,9 +519,9 @@ function renderRails() {
   renderSheet();
 }
 let shownPlies = -1;
-function renderSheet() {
+function renderSheet(force = false) {
   const h = chess.history(), strip = $('stripMoves'), rows = $('sheetRows');
-  if (h.length === shownPlies) return;
+  if (h.length === shownPlies && !force) return;
   const grew = h.length > shownPlies && shownPlies >= 0; shownPlies = h.length;
   strip.textContent = ''; rows.textContent = '';
   const start = chess.history({ verbose: true })[0]?.before ?? chess.fen(), first = +start.split(' ')[5], blackFirst = start.split(' ')[1] === 'b';
@@ -555,29 +554,82 @@ $('sheet').onclick = () => toggleSheet(false);
 const soundBtn = $('soundBtn'), soundOn = $<HTMLInputElement>('soundOn');
 function setSound(on: boolean) {
   audio.muted = !on; soundBtn.setAttribute('aria-pressed', String(on)); soundBtn.classList.toggle('off', !on); soundOn.checked = on;
-  localStorage.setItem('fireside.muted', on ? '0' : '1');
+  localStorage.setItem('fireside.muted', on ? '0' : '1'); updateRoom();
 }
 setSound(localStorage.getItem('fireside.muted') !== '1');
 soundBtn.onclick = () => setSound(audio.muted);
 soundOn.onchange = () => setSound(soundOn.checked);
 
-// Volume: a brass knob engraved 0 to 10, 0 at seven o'clock and 10 at five. The range input inside is the real
-// control (arrow keys, screen readers); dragging round the knob sets it too, a soft tick at each step.
-const vol = $<HTMLInputElement>('volume'), knob = $('volKnob');
-function setVolume(v: number, tick = false) {
-  if (tick && String(v) !== vol.value) play('tap', 0, 0.3);
-  vol.value = String(v); audio.volume = v / 10; knob.style.setProperty('--turn', `${-150 + v * 30}deg`);
-  $('volWord').textContent = v ? `${v} of 10` : 'silent';
-  localStorage.setItem('fireside.volume', String(v));
+// Volume knobs (master and the room): brass, engraved 0 to 10, 0 at seven o'clock and 10 at five. The range input
+// inside is the real control (arrow keys, screen readers); dragging round the knob sets it too, a soft tick at each step.
+function knob(id: string, key: string, start: number, apply: (v: number) => void) {
+  const el = $(id), input = el.querySelector('input')!, word = el.nextElementSibling!.querySelector('span')!;
+  const set = (v: number, tick = false) => {
+    if (tick && String(v) !== input.value) play('tap', 0, 0.3);
+    input.value = String(v); el.style.setProperty('--turn', `${-150 + v * 30}deg`);
+    word.textContent = v ? `${v} of 10` : 'silent';
+    localStorage.setItem(key, String(v)); apply(v / 10);
+  };
+  set(+(localStorage.getItem(key) ?? start));
+  input.oninput = () => set(+input.value);
+  const turn = (e: PointerEvent) => {
+    const r = el.getBoundingClientRect(), deg = Math.atan2(e.clientX - r.left - r.width / 2, r.top + r.height / 2 - e.clientY) * 180 / Math.PI;
+    set(Math.round(Math.max(-150, Math.min(150, deg)) / 30) + 5, true);
+  };
+  el.addEventListener('pointerdown', (e) => { el.setPointerCapture(e.pointerId); input.focus(); turn(e); });
+  el.addEventListener('pointermove', (e) => { if (el.hasPointerCapture(e.pointerId)) turn(e); });
 }
-setVolume(+(localStorage.getItem('fireside.volume') ?? 9));
-vol.oninput = () => setVolume(+vol.value);
-function turnKnob(e: PointerEvent) {
-  const r = knob.getBoundingClientRect(), deg = Math.atan2(e.clientX - r.left - r.width / 2, r.top + r.height / 2 - e.clientY) * 180 / Math.PI;
-  setVolume(Math.round(Math.max(-150, Math.min(150, deg)) / 30) + 5, true);
+knob('volKnob', 'fireside.volume', 9, (v) => { audio.volume = v; updateRoom(); });
+knob('roomKnob', 'fireside.room', 5, (v) => { audio.room = v; updateRoom(); });
+
+// Levers kept between visits: the room (off by default), haptics (on), larger text (off).
+function lever(id: string, key: string, start: boolean, apply: (on: boolean) => void) {
+  const el = $<HTMLInputElement>(id);
+  el.checked = (localStorage.getItem(key) ?? (start ? '1' : '0')) === '1'; apply(el.checked);
+  el.addEventListener('change', () => { localStorage.setItem(key, el.checked ? '1' : '0'); apply(el.checked); });
 }
-knob.addEventListener('pointerdown', (e) => { knob.setPointerCapture(e.pointerId); vol.focus(); turnKnob(e); });
-knob.addEventListener('pointermove', (e) => { if (knob.hasPointerCapture(e.pointerId)) turnKnob(e); });
+lever('roomOn', 'fireside.roomOn', false, (on) => { audio.roomOn = on; updateRoom(); });
+lever('hapticsOn', 'fireside.haptics', true, (on) => { feel.haptics = on; });
+lever('bigText', 'fireside.bigText', false, (on) => { document.documentElement.classList.toggle('big', on); renderSheet(true); });
+
+// Motion: device (follows its reduced-motion setting), calm, or full. Calm switches the planner, the scene and the CSS.
+const motionSel = settingsForm.elements.namedItem('motion') as RadioNodeList, sysCalm = matchMedia('(prefers-reduced-motion: reduce)');
+motionSel.value = localStorage.getItem('fireside.motion') ?? 'device';
+function applyMotion() {
+  pref.calm = motionSel.value === 'calm' || (motionSel.value === 'device' && sysCalm.matches);
+  document.documentElement.classList.toggle('calm', pref.calm);
+  if (pref.calm) light(0, 0);
+}
+sysCalm.addEventListener('change', applyMotion);
+$('motionRow').addEventListener('change', () => { localStorage.setItem('fireside.motion', motionSel.value); applyMotion(); });
+inkRow($('motionRow'));
+
+// Interface sounds: a brass click on every button and lever, a paper slide as a letter opens or closes.
+// (Ink marks get their nib scratch in ink.ts.)
+addEventListener('click', (e) => { const t = e.target as Element; if (!(t instanceof HTMLInputElement) && t.closest?.('button, label.file')) play('click'); }, true);
+addEventListener('change', (e) => { if ((e.target as Element).matches('.lever input')) play('click'); }, true);
+document.querySelectorAll('dialog').forEach((d) => new MutationObserver(() => play('paper')).observe(d, { attributeFilter: ['open'] }));
+
+// Brass light: the highlight follows the pointer, or the phone's tilt where it needs no permission (Android; iPhone
+// asks, so it stays still there), at most 6 px; a press sweeps a gleam across. Still in calm motion.
+let lightFrame = 0;
+function light(x: number, y: number) {
+  cancelAnimationFrame(lightFrame);
+  lightFrame = requestAnimationFrame(() => {
+    const st = document.documentElement.style, k = (v: number) => `${(Math.max(-1, Math.min(1, v)) * 6).toFixed(1)}px`;
+    st.setProperty('--lx', k(x)); st.setProperty('--ly', k(y));
+  });
+}
+addEventListener('pointermove', (e: PointerEvent) => { if (!pref.calm && e.pointerType === 'mouse') light(e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1); });
+if (!('requestPermission' in DeviceOrientationEvent)) {
+  addEventListener('deviceorientation', (e: DeviceOrientationEvent) => { if (!pref.calm && e.gamma != null && e.beta != null) light(e.gamma / 30, (e.beta - 45) / 30); });
+}
+addEventListener('pointerdown', (e) => {
+  const b = (e.target as Element).closest?.('.brass'); if (!b) return;
+  b.classList.remove('sweep'); void (b as HTMLElement).offsetWidth; b.classList.add('sweep');
+});
+addEventListener('animationend', (e: AnimationEvent) => { if (e.animationName === 'sweep') (e.target as Element).classList.remove('sweep'); });
+applyMotion();
 $('backHome').onclick = () => goAway('home');
 
 function startRecord() {
