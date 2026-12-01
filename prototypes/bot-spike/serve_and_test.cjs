@@ -3,7 +3,7 @@ const {chromium}=require('playwright');
 const root=path.join(__dirname,'page');
 const types={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.wasm':'application/wasm','.onnx':'application/octet-stream','.json':'application/json'};
 const srv=http.createServer((q,r)=>{const f=path.join(root,decodeURIComponent(q.url.split('?')[0])==='/'?'index.html':decodeURIComponent(q.url.split('?')[0]));
- fs.readFile(f,(e,d)=>{if(e){r.writeHead(404);return r.end();} r.writeHead(200,{'content-type':types[path.extname(f)]||'application/octet-stream','content-length':d.length});r.end(d);});}).listen(8123);
+ fs.readFile(f,(e,d)=>{if(e){r.writeHead(404);return r.end();} r.writeHead(200,{'content-type':types[path.extname(f)]||'application/octet-stream','content-length':d.length});r.end(d);});}).listen(8123, "127.0.0.1"); // local only: this test server does no path checks
 (async()=>{
  const b=await chromium.launch();
  for (const rate of (process.env.RATES||'1,4,6').split(',').map(Number)) for (const variant of (process.env.VARS||'int8,fp16').split(',')) {
